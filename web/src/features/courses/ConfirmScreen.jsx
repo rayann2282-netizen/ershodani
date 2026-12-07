@@ -28,7 +28,7 @@ export default function ConfirmScreen() {
   return (
     <main className="screen">
       <BackHeader to="/upload">
-        <Steps step={2} />
+        <Steps step={2} total={3} />
       </BackHeader>
 
       {isEmpty ? (
@@ -48,7 +48,7 @@ export default function ConfirmScreen() {
               <Link to="/upload" className="link semibold" style={{ color: 'var(--color-text)' }}>ارفع سجل جديد</Link>
             </div>
           </div>
-          <Link to="/plan" className="btn btn--primary">تمام، وريني موادي</Link>
+          <Link to="/current" className="btn btn--primary">تمام، كمّل</Link>
         </>
       ) : (
         <>
@@ -102,7 +102,7 @@ export default function ConfirmScreen() {
             )}
           </div>
 
-          <Link to="/plan" className="btn btn--primary">صح، اعرض خطتي</Link>
+          <Link to="/current" className="btn btn--primary">صح، كمّل</Link>
         </>
       )}
     </main>

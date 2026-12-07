@@ -6,6 +6,7 @@ import RequireRecord from './features/courses/RequireRecord.jsx'
 import LoginScreen from './features/auth/LoginScreen.jsx'
 import UploadScreen from './features/courses/UploadScreen.jsx'
 import ConfirmScreen from './features/courses/ConfirmScreen.jsx'
+import CurrentTermScreen from './features/courses/CurrentTermScreen.jsx'
 import PlanScreen from './features/courses/PlanScreen.jsx'
 import LockedSheet from './features/courses/LockedSheet.jsx'
 import ElectivesScreen from './features/courses/ElectivesScreen.jsx'
@@ -34,6 +35,7 @@ export default function App() {
               {/* هذي تحتاج إن الطالب رفع ملفاته */}
               <Route element={<RequireRecord />}>
                 <Route path="/confirm" element={<ConfirmScreen />} />
+                <Route path="/current" element={<CurrentTermScreen />} />
                 <Route path="/plan" element={<PlanScreen />}>
                   <Route path="locked/:code" element={<LockedSheet />} />
                 </Route>

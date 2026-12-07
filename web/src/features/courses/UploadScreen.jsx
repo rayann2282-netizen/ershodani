@@ -156,7 +156,7 @@ export default function UploadScreen() {
           <div className="header__end"><MenuButton /></div>
         </header>
       )}
-      <Steps step={1} percent={{ idle: 50, loading: 75, offline: 62 }[shown] ?? 50} />
+      <Steps step={1} total={3} percent={{ idle: 33, loading: 50, offline: 42 }[shown] ?? 33} />
 
       <div className="stack" role={isError ? 'alert' : undefined} aria-live="polite">
         {copy.eyebrow && (

@@ -122,10 +122,14 @@ export default function PlanScreen() {
             {ar(plan.totalHours)} من {ar(plan.maxHours)} ساعة
           </span>
         </div>
-        {/* مواد بدون تقدير في سجله = يدرسها الحين. نوضح إننا حسبناه بينجح فيها. */}
-        {plan.inProgress.length > 0 && (
-          <div className="caption muted">حسبنا إنك بتنجح في {coursesCount(plan.inProgress.length)} تدرسها هالترم</div>
-        )}
+        {/* مواد هالترم (حددها في «وش تدرس هالترم؟»): نوضح إننا حسبناه بينجح فيها، ويقدر يعدّلها. */}
+        <div className="caption muted">
+          {plan.inProgress.length > 0 ? `حسبنا إنك بتنجح في ${coursesCount(plan.inProgress.length)} تدرسها هالترم` : 'ما حددت مواد تدرسها هالترم'}
+          <span data-no-capture>
+            {' · '}
+            <Link to={`/current${location.search}`} className="link semibold">{plan.inProgress.length > 0 ? 'عدّلها' : 'حددها'}</Link>
+          </span>
+        </div>
       </div>
 
       {/* الحمل: كم ساعة يبي هالترم. ما يطلع في صورة الخطة. */}

@@ -182,3 +182,45 @@ export function reviewPlan({ student, removed = [], chosenElectives = [], maxHou
     willLock,
   }
 }
+
+// «وش تدرس هالترم؟»: المواد اللي ممكن يكون مسجلها الحين، مقسومة.
+// student هنا = من ملفاته بس (قبل ما نحط اختياره)، عشان المادة اللي يعيدها تبان في «متأخرة».
+// detected = اللي الملف نفسه قال إنه يدرسها (بدون تقدير)، نحددها له من البداية.
+export function currentTermOptions(student) {
+  const status = latestStatusByCourse(student.transcript)
+  const late = Object.keys(status).filter((key) => status[key] === 'failed' || status[key] === 'withdrawn')
+  const detected = Object.keys(status).filter((key) => status[key] === 'in-progress')
+
+  // كل مادة تطلع مرة وحدة بس، في أول قسم تنتمي له. اللي خلّصها ما تطلع.
+  const shown = new Set(late)
+  const pick = (keys) => {
+    const out = []
+    for (const key of keys) {
+      if (shown.has(key) || status[key] === 'passed') continue
+      shown.add(key)
+      out.push(key)
+    }
+    return out
+  }
+
+  const levelNow = student.currentLevel.level
+  const next = (student.remainingLevels ?? []).find((l) => l.level > (levelNow ?? 0))
+  const sections = [
+    { kind: 'late', keys: late },
+    { kind: 'level', level: levelNow, keys: pick(student.currentLevel.courses) },
+    { kind: 'level', level: next?.level ?? null, keys: pick(next?.courses ?? []) },
+    { kind: 'university', keys: pick(student.mandatoryUniversity ?? []) },
+    { kind: 'other', keys: pick(detected) }, // الملف قال إنه يدرسها، وما هي في الأقسام اللي فوق
+  ].filter((section) => section.keys.length > 0)
+
+  return { sections, detected }
+}
+
+// المواد اللي قال إنه يدرسها هالترم ← تقدير «م» (مستمر) في سجله، والخطة تبدأ من اللي بعدها.
+// المادة اللي خلّصها ما نلمسها. واللي رسب فيها قبل ويعيدها الحين، تصير «م».
+export function withCurrentCourses(transcript, current) {
+  if (!current?.length) return transcript
+  const passed = new Set(transcript.filter((t) => gradeStatus(t.grade) === 'passed').map((t) => t.course))
+  const taking = current.filter((c) => !passed.has(c))
+  return [...transcript.filter((t) => !taking.includes(t.course)), ...taking.map((course) => ({ course, grade: 'م', term: null, name: null }))]
+}

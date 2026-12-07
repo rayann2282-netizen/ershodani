@@ -3,7 +3,7 @@ import { demoStudent } from '../../data/mockStudents.js'
 import { registerCourseNames } from '../../data/studyPlan.js'
 import { EMPTY_PROGRESS, clearProgress, loadProgress, saveProgress, saveUpload } from '../../lib/progressStore.js'
 import { useAuth } from '../auth/AuthContext.jsx'
-import { DEFAULT_LOAD, gradeStatus, loadHours } from './plan.js'
+import { DEFAULT_LOAD, gradeStatus, loadHours, withCurrentCourses } from './plan.js'
 
 // Context = مكان واحد نحفظ فيه بيانات الطالب، وأي شاشة تقدر تقراها
 // بدون ما نمررها من شاشة لشاشة. كل شي ينحفظ في Supabase عن طريق progressStore.
@@ -87,13 +87,14 @@ export function StudentProvider({ children }) {
     return () => clearTimeout(timer)
   }, [progress, loaded, userId])
 
-  const { markedPassed, chosenElectives, gpaInputs, record } = progress
+  const { markedPassed, chosenElectives, gpaInputs, record, current } = progress
   const setMarkedPassed = (list) => setProgress((p) => ({ ...p, markedPassed: list }))
   const setChosenElectives = (list) => setProgress((p) => ({ ...p, chosenElectives: list }))
   const setGpaInputs = (inputs) => setProgress((p) => ({ ...p, gpaInputs: inputs }))
+  const setCurrent = (list) => setProgress((p) => ({ ...p, current: list }))
   const resetProgress = async () => {
     await clearProgress(userId)
-    const next = { ...EMPTY_PROGRESS, record, load: progress.load, removed: progress.removed } // الحمل واللي شاله يبقون
+    const next = { ...EMPTY_PROGRESS, record, load: progress.load, removed: progress.removed, current } // الحمل واللي شاله ومواد هالترم يبقون
     lastSaved.current = next
     setProgress(next)
   }
@@ -106,17 +107,19 @@ export function StudentProvider({ children }) {
       return 'offline'
     }
     result.record.groups.forEach((g) => registerCourseNames(g.names))
-    const next = { ...progress, record: result.record, markedPassed: result.markedPassed, chosenElectives: result.chosenElectives }
+    const next = { ...progress, record: result.record, markedPassed: result.markedPassed, chosenElectives: result.chosenElectives, current: result.current }
     lastSaved.current = next
     setProgress(next)
     return null
   }
 
   // بيانات الطالب الحقيقية لو رفع ملفاته. الطالب الوهمي بس لصفحات التجربة (?state=...).
-  const student = useMemo(
+  // baseStudent = من ملفاته بس. student = نفسه، ومعه مواد هالترم كـ«م» (هذا اللي تستخدمه الخطة).
+  const baseStudent = useMemo(
     () => (record ? studentFromRecord(record, markedPassed) : { ...demoStudent, groups: withMandatoryGroup(demoStudent.groups, demoStudent.mandatoryUniversity) }),
     [record, markedPassed],
   )
+  const student = useMemo(() => ({ ...baseStudent, transcript: withCurrentCourses(baseStudent.transcript, current) }), [baseStudent, current])
 
   // الحمل (خفيف، متوسط، ثقيل) والمواد اللي شالها من خطته: ينحفظون في حسابه مع باقي تقدمه،
   // فيلقى خطته نفسها في أي جهاز. نحفظ اختياراته بس، والخطة نفسها تنحسب كل مرة.
@@ -125,7 +128,7 @@ export function StudentProvider({ children }) {
   const setLoad = (next) => setProgress((p) => ({ ...p, load: next }))
   const setRemoved = (list) => setProgress((p) => ({ ...p, removed: list }))
 
-  const value = { student, hasRecord: Boolean(record), loaded, chosenElectives, setChosenElectives, markedPassed, setMarkedPassed, gpaInputs, setGpaInputs, resetProgress, applyUpload, load, setLoad, maxHours: loadHours(load), removed, setRemoved }
+  const value = { student, hasRecord: Boolean(record), loaded, chosenElectives, setChosenElectives, markedPassed, setMarkedPassed, gpaInputs, setGpaInputs, resetProgress, applyUpload, current, setCurrent, baseStudent, load, setLoad, maxHours: loadHours(load), removed, setRemoved }
   // ما نعرض الشاشات قبل ما نقرأ المحفوظ، عشان ما تبدأ فاضية وبعدين تتغيّر.
   return <StudentContext.Provider value={value}>{loaded ? children : null}</StudentContext.Provider>
 }

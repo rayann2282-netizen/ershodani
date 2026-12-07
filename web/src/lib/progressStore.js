@@ -7,6 +7,7 @@
 //   chosenElectives: ['ذاع 1001'],         // المتطلبات اللي اختارها   ← plans.chosen_electives
 //   load: 'medium' | null,                 // الحمل (null = ثقيل)       ← plans.study_load
 //   removed: ['عال 2310'],                 // مواد شالها من خطته        ← plans.removed_courses
+//   current: ['نال 1220'],                 // مواد يدرسها هالترم        ← plans.current_courses
 //   gpaInputs: { current, earned, planned, target } | null   // نصوص صفحة المعدل ← gpa_inputs
 // }
 // في gpaInputs: الحقل يكون null لو الطالب ما عدّله، عشان ياخذ رقم ملفاته.
@@ -17,10 +18,11 @@ import { supabase } from './supabaseClient.js'
 import { ar, parseNumber } from './format.js'
 
 // record = اللي قريناه من ملفاته (السجل والكشف)، أو null لو ما رفع للحين.
-export const EMPTY_PROGRESS = { markedPassed: [], chosenElectives: [], load: null, removed: [], gpaInputs: null, record: null }
+export const EMPTY_PROGRESS = { markedPassed: [], chosenElectives: [], load: null, removed: [], current: [], gpaInputs: null, record: null }
 
 const LOAD_KEYS = ['light', 'medium', 'heavy'] // نفس اللي في قاعدة البيانات (0005)
 const MAX_REMOVED = 40
+const MAX_CURRENT = 15
 
 // ---------- قاعدة البيانات ← شكل الشاشة ----------
 
@@ -65,6 +67,11 @@ export function planChoicesRow({ load, removed }) {
   return { study_load: LOAD_KEYS.includes(load) ? load : null, removed_courses: codes }
 }
 
+// مواد هالترم ← العمود: بدون تكرار، وما تتعدى الحد.
+export function currentCoursesRow(current) {
+  return [...new Set((current ?? []).filter((c) => typeof c === 'string' && c.trim()))].slice(0, MAX_CURRENT)
+}
+
 // ---------- الدوال اللي تستخدمها الشاشات ----------
 
 export async function loadProgress(userId) {
@@ -74,7 +81,7 @@ export async function loadProgress(userId) {
     supabase.from('student_courses').select('course_code, course_name, grade, term, marked_passed'),
     supabase
       .from('plans')
-      .select('current_level, level_courses, remaining_levels, mandatory_university, requirement_groups, cumulative_gpa, earned_hours, chosen_electives, study_load, removed_courses, report_read_at')
+      .select('current_level, level_courses, remaining_levels, mandatory_university, requirement_groups, cumulative_gpa, earned_hours, chosen_electives, study_load, removed_courses, current_courses, report_read_at')
       .maybeSingle(),
     supabase.from('gpa_inputs').select('current_gpa, completed_hours, planned_hours, target_gpa').maybeSingle(),
   ])
@@ -91,6 +98,7 @@ export async function loadProgress(userId) {
     chosenElectives: p?.chosen_electives ?? [],
     load: p?.study_load ?? null,
     removed: p?.removed_courses ?? [],
+    current: p?.current_courses ?? [],
     gpaInputs: toGpaInputs(gpa.data),
     record: p?.report_read_at
       ? {
@@ -143,6 +151,7 @@ export async function saveUpload(userId, { report, transcript }, previous) {
       cumulative_gpa: transcript.summary.cumulativeGpa,
       earned_hours: transcript.summary.earnedHours,
       chosen_electives: chosenElectives,
+      current_courses: [], // ملفات جديدة: يحدد مواد هالترم من جديد (القديمة ممكن تكون من ترم فات)
       report_read_at: readAt,
     },
     { onConflict: 'user_id' },
@@ -152,6 +161,7 @@ export async function saveUpload(userId, { report, transcript }, previous) {
   return {
     markedPassed,
     chosenElectives,
+    current: [],
     record: {
       transcript: transcript.transcript,
       currentLevel: report.currentLevel,
@@ -189,6 +199,7 @@ export async function saveProgress(userId, progress, previous = EMPTY_PROGRESS) 
   const planRow = {}
   if (progress.chosenElectives.join() !== previous.chosenElectives.join()) planRow.chosen_electives = progress.chosenElectives
   if (progress.load !== previous.load || progress.removed.join() !== previous.removed.join()) Object.assign(planRow, planChoicesRow(progress))
+  if (progress.current.join() !== previous.current.join()) planRow.current_courses = currentCoursesRow(progress.current)
   if (Object.keys(planRow).length) {
     tasks.push(supabase.from('plans').upsert({ user_id: userId, ...planRow }, { onConflict: 'user_id' }))
   }

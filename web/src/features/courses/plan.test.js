@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildPlan, gradeStatus, openGroups, loadHours, locksIfRemoved, reviewPlan } from './plan.js'
+import { buildPlan, gradeStatus, openGroups, loadHours, locksIfRemoved, reviewPlan, currentTermOptions, withCurrentCourses } from './plan.js'
 import { demoStudent, studentForState } from '../../data/mockStudents.js'
 
 describe('gradeStatus', () => {
@@ -234,5 +234,40 @@ describe('buildPlan — files downloaded mid-term', () => {
 
   it('does not count a course taken now as locked if another is removed', () => {
     expect(locksIfRemoved('نال 1200', student)).not.toContain('نال 1220')
+  })
+})
+
+describe('«وش تدرس هالترم؟» — picking this term’s courses by hand', () => {
+  it('lists late courses, then the current level, then the next level, each course once', () => {
+    const { sections } = currentTermOptions(demoStudent)
+    expect(sections[0]).toEqual({ kind: 'late', keys: ['نال 1200'] })
+    expect(sections[1].kind).toBe('level')
+    expect(sections[1].level).toBe(demoStudent.currentLevel.level)
+    expect(sections[1].keys).toEqual(expect.arrayContaining(['نال 1220', 'نال 1241', 'حسب 1250', 'عال 1322']))
+    const all = sections.flatMap((s) => s.keys)
+    expect(new Set(all).size).toBe(all.length)
+  })
+
+  it('pre-selects the courses the file shows with no grade', () => {
+    const student = { ...demoStudent, transcript: [...demoStudent.transcript, { course: 'نال 1220', grade: 'م' }] }
+    expect(currentTermOptions(student).detected).toContain('نال 1220')
+  })
+
+  it('turns the picked courses into in-progress (م), and keeps passed ones', () => {
+    const transcript = [{ course: 'نال 1200', grade: 'هـ' }, { course: 'نال 1130', grade: 'ب' }]
+    const merged = withCurrentCourses(transcript, ['نال 1200', 'نال 1130', 'نال 1220'])
+    const grade = (key) => merged.find((t) => t.course === key)?.grade
+    expect(grade('نال 1200')).toBe('م') // يعيدها الحين
+    expect(grade('نال 1130')).toBe('ب') // خلّصها: ما نلمسها
+    expect(grade('نال 1220')).toBe('م')
+    expect(merged).toHaveLength(3)
+  })
+
+  it('makes the plan start from the next term', () => {
+    const picked = ['نال 1200', 'نال 1220', 'نال 1241', 'حسب 1250', 'عال 1322']
+    const plan = buildPlan({ student: { ...demoStudent, transcript: withCurrentCourses(demoStudent.transcript, picked) } })
+    const keys = [...plan.late, ...plan.eligible].map((c) => c.key)
+    for (const key of picked) expect(keys).not.toContain(key)
+    expect(plan.inProgress).toEqual(expect.arrayContaining(picked))
   })
 })
