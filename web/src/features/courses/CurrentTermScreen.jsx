@@ -14,7 +14,8 @@ const MAX_CURRENT = 15 // نفس حد قاعدة البيانات (0006)
 const SECTION_TITLE = {
   late: () => 'متأخرة عليك',
   level: (s) => `المستوى ${ar(s.level)}`,
-  university: () => 'متطلبات جامعية',
+  university: () => 'متطلبات جامعية إجبارية',
+  group: (s) => s.name,
   other: () => 'مواد ثانية',
 }
 
@@ -56,7 +57,7 @@ export default function CurrentTermScreen() {
 
       <div className="stack grow">
         {sections.map((s) => (
-          <section key={`${s.kind}-${s.level ?? ''}`} className="card card--flush" style={{ paddingBlockEnd: 'var(--space-1)' }} aria-label={SECTION_TITLE[s.kind](s)}>
+          <section key={`${s.kind}-${s.level ?? s.name ?? ''}`} className="card card--flush" style={{ paddingBlockEnd: 'var(--space-1)' }} aria-label={SECTION_TITLE[s.kind](s)}>
             <div className="card__head">
               <span className="bold">{SECTION_TITLE[s.kind](s)}</span>
             </div>

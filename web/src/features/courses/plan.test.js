@@ -248,6 +248,21 @@ describe('«وش تدرس هالترم؟» — picking this term’s courses by 
     expect(new Set(all).size).toBe(all.length)
   })
 
+  it('lists every open university requirement group, not only the mandatory courses', () => {
+    const student = {
+      ...demoStudent,
+      mandatoryUniversity: ['قرأ 1001'],
+      groups: [
+        { name: 'المهارات المهنية', required: 2, passed: 1, options: ['دار 1001', 'ذاع 1001'], names: {} },
+        { name: 'قسم مكتمل', required: 1, passed: 1, options: ['حيا 1001'], names: {} },
+      ],
+    }
+    const { sections } = currentTermOptions(student)
+    expect(sections.find((s) => s.kind === 'university').keys).toEqual(['قرأ 1001'])
+    expect(sections.find((s) => s.kind === 'group')).toEqual({ kind: 'group', name: 'المهارات المهنية', keys: ['دار 1001', 'ذاع 1001'] })
+    expect(sections.some((s) => s.name === 'قسم مكتمل')).toBe(false)
+  })
+
   it('pre-selects the courses the file shows with no grade', () => {
     const student = { ...demoStudent, transcript: [...demoStudent.transcript, { course: 'نال 1220', grade: 'م' }] }
     expect(currentTermOptions(student).detected).toContain('نال 1220')
