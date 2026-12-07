@@ -93,6 +93,14 @@ describe('buildSchedules', () => {
     expect(result.schedules).toEqual([])
   })
 
+  it('names the two courses whose sections always clash', () => {
+    const B3 = sec('B', '3', [[[0, 2], '0830', '0900']]) // يتعارض مع A1
+    const result = buildSchedules({ courses: ['A', 'B'], sections: [A1, B3], campus: 'm' })
+    expect(result.total).toBe(0)
+    expect(result.alwaysClash).toEqual([['A', 'B']])
+    expect(buildSchedules({ courses: ['A', 'B'], sections, campus: 'm' }).alwaysClash).toEqual([])
+  })
+
   it('stays fast with many sections', () => {
     const many = []
     for (const c of ['A', 'B', 'C', 'D', 'E', 'F']) for (let i = 0; i < 12; i++) many.push(sec(c, String(i), [[[i % 5], String(800 + i * 100).padStart(4, '0'), String(850 + i * 100).padStart(4, '0')]]))

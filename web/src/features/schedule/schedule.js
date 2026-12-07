@@ -113,7 +113,17 @@ export function buildSchedules({ courses, sections, campus, filters = {}, limit 
     .sort((a, b) => a.days.length - b.days.length || a.gaps - b.gaps || (b.earliest ?? 0) - (a.earliest ?? 0))
     .slice(0, limit)
 
-  return { schedules, total: found.length, capped: found.length >= MAX_FOUND || steps >= MAX_STEPS, missing, blocked }
+  // لو ما لقينا ولا جدول: وش المادتين اللي كل شعبهم تتعارض؟ عشان نقول للطالب وش يشيل.
+  const alwaysClash = []
+  if (found.length === 0) {
+    for (let i = 0; i < options.length; i++) {
+      for (let j = i + 1; j < options.length; j++) {
+        if (options[i].sections.every((a) => options[j].sections.every((b) => sectionsConflict(a, b)))) alwaysClash.push([options[i].course, options[j].course])
+      }
+    }
+  }
+
+  return { schedules, total: found.length, capped: found.length >= MAX_FOUND || steps >= MAX_STEPS, missing, blocked, alwaysClash }
 }
 
 // «1325» ← «١:٢٥ م»

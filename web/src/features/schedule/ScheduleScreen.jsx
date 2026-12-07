@@ -161,7 +161,11 @@ export default function ScheduleScreen() {
       {result.blocked.length === 0 && result.total === 0 && (
         <div role="alert" className="alert">
           <div className="alert__title"><span className="warn"><AlertIcon size={18} /></span>ما لقينا جدول بدون تعارض</div>
-          <div className="alert__body">جرّب تشيل فلتر، أو شيل مادة من خطتك.</div>
+          <div className="alert__body">
+            {result.alwaysClash.length > 0
+              ? `${result.alwaysClash.map(([a, b]) => `«${courseName(a)}» و«${courseName(b)}»`).join('، ')}: كل شعبهم بنفس الوقت في مقرك. لازم تشيل وحدة منهم من خطتك.`
+              : 'جرّب تشيل فلتر، أو شيل مادة من خطتك.'}
+          </div>
         </div>
       )}
 
