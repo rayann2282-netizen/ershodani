@@ -11,7 +11,8 @@ Must stories (updated by the design decisions in HANDOFF.md §10):
 3. Required semester GPA for a target GPA. GPA scale is out of 5 (confirmed).
 Should/Could, now in scope: choose university requirements to fill the remaining hours; save the plan as an image.
 
-Out of scope: section details (CRNs, times, instructors, rooms), schedule conflicts, university portal login/integration, OCR of scanned PDFs, multiple majors or colleges, the very old plans F–H, chat with advisors, any AI feature, real-time features.
+In scope since 2026-12-08: **«رتّب جدولك»** builds conflict-free schedules from next term's plan courses, using a static sections file (`web/src/data/sections-<term>.json`) that the owner exports once per term from his own signed-in self-service session (see `docs/update-sections.md`). It replaces the link to Tartebah. No live connection to the university, and never a stored university password.
+Out of scope: live seat counts, room details, registering for the student, university portal login/integration, OCR of scanned PDFs, multiple majors or colleges, the very old plans F–H, chat with advisors, any AI feature, real-time features.
 Current phase: **backend, step 3 (reading the PDFs)**. Auth and saving progress in Supabase are done (`web/src/lib/progressStore.js`). The parsers are in `web/src/features/upload/`; tests use invented data, never a real student's file. Image export and deploy come later.
 If I ask for anything out of scope, say so before building it.
 

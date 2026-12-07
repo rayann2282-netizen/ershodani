@@ -11,6 +11,7 @@ import PlanScreen from './features/courses/PlanScreen.jsx'
 import LockedSheet from './features/courses/LockedSheet.jsx'
 import ElectivesScreen from './features/courses/ElectivesScreen.jsx'
 import GpaScreen from './features/gpa/GpaScreen.jsx'
+import ScheduleScreen from './features/schedule/ScheduleScreen.jsx'
 import StatesScreen from './features/dev/StatesScreen.jsx'
 import PrivacyScreen from './features/privacy/PrivacyScreen.jsx'
 import WelcomeScreen from './features/welcome/WelcomeScreen.jsx'
@@ -41,6 +42,7 @@ export default function App() {
                 </Route>
                 <Route path="/electives" element={<ElectivesScreen />} />
                 <Route path="/gpa" element={<GpaScreen />} />
+                <Route path="/schedule" element={<ScheduleScreen />} />
               </Route>
             </Route>
             <Route path="*" element={<Navigate to="/login" replace />} />

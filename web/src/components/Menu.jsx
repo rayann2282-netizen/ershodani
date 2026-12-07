@@ -3,13 +3,13 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { CloseIcon, MenuIcon } from './Icons.jsx'
 import { useAuth } from '../features/auth/AuthContext.jsx'
 import { useStudent } from '../features/courses/StudentContext.jsx'
-import { TARTEBAH_URL } from '../lib/links.js'
 
 // كل صفحات الموقع في مكان واحد. اللي تحتاج ملفاته (needsRecord) ما تطلع لين يرفعها.
 const PAGES = [
   { to: '/plan', label: 'خطتك', icon: '📋', needsRecord: true },
   { to: '/confirm', label: 'تأكيد موادك', icon: '✅', needsRecord: true },
   { to: '/electives', label: 'اختر متطلباتك', icon: '➕', needsRecord: true },
+  { to: '/schedule', label: 'رتّب جدولك', icon: '📅', needsRecord: true },
   { to: '/gpa', label: 'المعدل اللي تحتاجه', icon: '🎯', needsRecord: true },
   { to: '/upload', label: 'ارفع ملفاتك من جديد', icon: '📄' },
   { to: '/privacy', label: 'خصوصيتك', icon: '🔒' },
@@ -62,10 +62,6 @@ export function MenuButton() {
                 {p.label}
               </Link>
             ))}
-            <a href={TARTEBAH_URL} target="_blank" rel="noopener noreferrer" className="drawer__link" onClick={() => setOpen(false)}>
-              <span aria-hidden="true">🗓️</span>
-              رتّب جدولك في «ترتيبه» ↗
-            </a>
 
             <button type="button" className="link muted drawer__signout" onClick={handleSignOut}>{isGuest ? 'اطلع من وضع الضيف (بتضيع بياناتك)' : 'اطلع من حسابك'}</button>
           </nav>

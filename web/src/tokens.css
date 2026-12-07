@@ -55,5 +55,7 @@
 
   /* Layout */
   --screen-max: 430px;
-  --screen-max-wide: 480px; /* الكمبيوتر: العمود أعرض شوي */
+  --screen-max-wide: 480px;
+  --schedule-hour: 44px; /* «رتّب جدولك»: طول الساعة في جدول الأسبوع (نفس HOUR_PX) */
+  --schedule-time-col: 22px; /* الكمبيوتر: العمود أعرض شوي */
 }

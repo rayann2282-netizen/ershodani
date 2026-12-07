@@ -879,3 +879,111 @@ button {
   flex-direction: column;
   gap: var(--space-1);
 }
+
+/* ---------- «رتّب جدولك» ---------- */
+.day-toggles {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--space-1);
+}
+.day-toggle {
+  min-height: var(--size-row);
+  border: var(--border) solid var(--color-line-strong);
+  border-radius: var(--radius-input);
+  background: transparent;
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+.day-toggle[aria-pressed='true'] {
+  background: var(--color-bg);
+  border-color: var(--color-warning);
+  color: var(--color-warning);
+  text-decoration: line-through;
+}
+.filter-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+.filter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.filter select {
+  min-height: var(--size-row);
+  border-radius: var(--radius-input);
+  border: var(--border) solid var(--color-line-strong);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  padding-inline: var(--space-1);
+}
+.pager {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.pager .icon-btn {
+  font-size: var(--text-title);
+  border: var(--border) solid var(--color-line-strong);
+}
+.pager .icon-btn:disabled {
+  opacity: 0.35;
+}
+.week {
+  display: flex;
+  gap: 2px;
+}
+.week__times {
+  position: relative;
+  flex: 0 0 var(--schedule-time-col);
+  margin-block-start: var(--size-row);
+}
+.week__time {
+  position: absolute;
+  inset-inline-start: 0;
+  transform: translateY(-50%);
+  font-size: var(--text-caption);
+  color: var(--color-text-2);
+}
+.week__day {
+  flex: 1;
+  min-width: 0;
+}
+.week__head {
+  height: var(--size-row);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-caption);
+  font-weight: 700;
+  color: var(--color-text-2);
+}
+.week__col {
+  position: relative;
+  background: var(--color-surface);
+  border-radius: var(--radius-badge);
+}
+.week__block {
+  position: absolute;
+  inset-inline: 2px;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  border-radius: var(--radius-badge);
+  font-size: var(--text-caption);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+  padding: 2px;
+  overflow: hidden;
+  text-align: center;
+}
+.crn {
+  flex-shrink: 0;
+  min-height: var(--size-row);
+  padding-inline: var(--space-2);
+  border: var(--border) solid var(--color-line-strong);
+  border-radius: var(--radius-input);
+  background: transparent;
+  font-weight: 700;
+}

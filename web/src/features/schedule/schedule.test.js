@@ -1,0 +1,119 @@
+import { describe, it, expect } from 'vitest'
+import { buildSchedules, examClashes, formatTime, meetingsOf, passesFilters, scoreSchedule, sectionsConflict, toMinutes } from './schedule.js'
+
+// شعب مخترعة بنفس شكل الملف. الأيام: ٠ الأحد … ٤ الخميس.
+const sec = (c, s, m, extra = {}) => ({ c, crn: `${c}-${s}`, s, g: 'm', seats: 5, max: 30, t: null, m, ...extra })
+const A1 = sec('A', '1', [[[0, 2], '0800', '0915']]) // أحد وثلاثاء ٨:٠٠–٩:١٥
+const A2 = sec('A', '2', [[[1, 3], '1000', '1115']]) // اثنين وأربعاء ١٠:٠٠–١١:١٥
+const B1 = sec('B', '1', [[[0], '0900', '1015']]) //    أحد ٩:٠٠–١٠:١٥ (يتعارض مع A1)
+const B2 = sec('B', '2', [[[2], '1300', '1415']]) //    ثلاثاء ١:٠٠–٢:١٥
+const ONLINE = sec('C', '1', [[[1], '1900', '1950', 1], [[4], '0800', '0900', 0]]) // اثنين عن بعد، وخميس حضوري
+
+describe('meetings and conflicts', () => {
+  it('reads times as minutes and spreads days', () => {
+    expect(toMinutes('0825')).toBe(505)
+    expect(meetingsOf(A1)).toEqual([
+      { day: 0, start: 480, end: 555, online: false },
+      { day: 2, start: 480, end: 555, online: false },
+    ])
+  })
+
+  it('knows online lectures from the flag, not the time', () => {
+    expect(meetingsOf(ONLINE).map((m) => m.online)).toEqual([true, false])
+  })
+
+  it('finds a clash on the same day and overlapping times only', () => {
+    expect(sectionsConflict(A1, B1)).toBe(true)
+    expect(sectionsConflict(A1, B2)).toBe(false) // نفس اليوم (ثلاثاء)، أوقات مختلفة
+    expect(sectionsConflict(A2, B1)).toBe(false) // أيام مختلفة
+    expect(sectionsConflict(sec('X', '1', [[[0], '0800', '0900']]), sec('Y', '1', [[[0], '0900', '1000']]))).toBe(false) // وحدة تخلص والثانية تبدأ
+  })
+})
+
+describe('final exams', () => {
+  it('finds two exams on the same day at overlapping times', () => {
+    const a = sec('A', '1', [], { x: { date: '2027-01-03', b: '1000', e: '1200' } })
+    const b = sec('B', '1', [], { x: { date: '2027-01-03', b: '1100', e: '1300' } })
+    const c = sec('C', '1', [], { x: { date: '2027-01-04', b: '1000', e: '1200' } })
+    expect(examClashes([a, b, c])).toEqual([['A', 'B']])
+    expect(examClashes([a, c, sec('D', '1', [])])).toEqual([])
+  })
+})
+
+describe('filters', () => {
+  it('drops sections on a day off, or too early, or too late', () => {
+    expect(passesFilters(A1, { daysOff: [0] })).toBe(false)
+    expect(passesFilters(A1, { earliest: 9 * 60 })).toBe(false)
+    expect(passesFilters(B2, { latest: 14 * 60 })).toBe(false)
+    expect(passesFilters(A2, { daysOff: [0], earliest: 9 * 60, latest: 12 * 60 })).toBe(true)
+  })
+
+  it('ignores online lectures for days off and times', () => {
+    expect(passesFilters(ONLINE, { daysOff: [1], latest: 12 * 60 })).toBe(true)
+  })
+
+  it('drops full sections when asked', () => {
+    expect(passesFilters(sec('A', '9', [], { seats: 0 }), { openOnly: true })).toBe(false)
+  })
+})
+
+describe('buildSchedules', () => {
+  const sections = [A1, A2, B1, B2, ONLINE, sec('A', '3', [[[0], '0800', '0900']], { g: 'f' })]
+
+  it('returns only clash-free schedules, one section per course', () => {
+    const { schedules, total } = buildSchedules({ courses: ['A', 'B'], sections, campus: 'm' })
+    expect(total).toBe(3) // A1+B2, A2+B1, A2+B2
+    for (const s of schedules) {
+      expect(s.sections.map((x) => x.c).sort()).toEqual(['A', 'B'])
+      expect(sectionsConflict(s.sections[0], s.sections[1])).toBe(false)
+    }
+  })
+
+  it('puts the schedule with the fewest days first', () => {
+    const { schedules } = buildSchedules({ courses: ['A', 'B'], sections, campus: 'm' })
+    expect(schedules[0].days).toEqual([0, 2]) // A1+B2: أحد وثلاثاء بس
+  })
+
+  it('uses the student’s campus only', () => {
+    const { schedules } = buildSchedules({ courses: ['A'], sections, campus: 'f' })
+    expect(schedules.map((s) => s.sections[0].s)).toEqual(['3'])
+  })
+
+  it('skips sections with no time when the course has timed ones', () => {
+    const noTime = sec('A', '0', [])
+    const { schedules } = buildSchedules({ courses: ['A'], sections: [noTime, A1], campus: 'm' })
+    expect(schedules.map((s) => s.sections[0].s)).toEqual(['1'])
+    expect(buildSchedules({ courses: ['A'], sections: [noTime], campus: 'm' }).total).toBe(1) // ما فيه غيرها
+  })
+
+  it('reports courses with no sections, and courses the filters block', () => {
+    expect(buildSchedules({ courses: ['A', 'Z'], sections, campus: 'm' }).missing).toEqual(['Z'])
+    const result = buildSchedules({ courses: ['A', 'B'], sections, campus: 'm', filters: { daysOff: [0, 2] } })
+    expect(result.blocked).toEqual(['B']) // B1 أحد، B2 ثلاثاء
+    expect(result.schedules).toEqual([])
+  })
+
+  it('stays fast with many sections', () => {
+    const many = []
+    for (const c of ['A', 'B', 'C', 'D', 'E', 'F']) for (let i = 0; i < 12; i++) many.push(sec(c, String(i), [[[i % 5], String(800 + i * 100).padStart(4, '0'), String(850 + i * 100).padStart(4, '0')]]))
+    const started = Date.now()
+    const { schedules, capped } = buildSchedules({ courses: ['A', 'B', 'C', 'D', 'E', 'F'], sections: many, campus: 'm' })
+    expect(Date.now() - started).toBeLessThan(2000)
+    expect(schedules.length).toBe(200)
+    expect(capped).toBe(true)
+  })
+})
+
+describe('scoreSchedule and formatTime', () => {
+  it('counts campus days and idle minutes between lectures', () => {
+    const score = scoreSchedule([A1, B2])
+    expect(score.days).toEqual([0, 2])
+    expect(score.gaps).toBe(225) // ثلاثاء: ٩:١٥ ← ١:٠٠
+  })
+
+  it('writes times the Saudi way', () => {
+    expect(formatTime(505)).toBe('٨:٢٥ ص')
+    expect(formatTime(13 * 60 + 5)).toBe('١:٠٥ م')
+    expect(formatTime(12 * 60)).toBe('١٢:٠٠ م')
+  })
+})

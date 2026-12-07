@@ -9,7 +9,7 @@ import { LOADS, buildPlan, locksIfRemoved, reviewPlan } from './plan.js'
 import { studentForState } from '../../data/mockStudents.js'
 import { MAX_HOURS, courseName } from '../../data/studyPlan.js'
 import { ar, coursesCount, courseCode, hoursCount, hoursShort } from '../../lib/format.js'
-import { SELF_SERVICE_URL, TARTEBAH_URL } from '../../lib/links.js'
+import { SELF_SERVICE_URL } from '../../lib/links.js'
 
 // الحالات: ?state=loading | empty | full | save-error | saved | withdrawn | in-progress
 const DATA_STATES = ['withdrawn', 'in-progress', 'full', 'empty']
@@ -294,10 +294,8 @@ export default function PlanScreen() {
             ) : (
               <Link to="/gpa" className="btn btn--secondary">احسب المعدل اللي تحتاجه</Link>
             )}
-            {/* بعد ما ضبط موادك وحملك: «ترتيبه» يرتب أوقات الشعب. موقع ثاني، ما نرسل له أي بيانات. */}
-            <a href={TARTEBAH_URL} target="_blank" rel="noopener noreferrer" className="btn btn--secondary">
-              رتّب جدولك في «ترتيبه» ↗
-            </a>
+            {/* بعد ما ضبط موادك وحملك: نرتب له شعبها في جداول بدون تعارض. */}
+            <Link to="/schedule" className="btn btn--secondary">رتّب جدولك 📅</Link>
           </>
         )}
         <SignOutLink />

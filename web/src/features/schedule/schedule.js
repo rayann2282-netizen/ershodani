@@ -1,0 +1,125 @@
+import { ar } from '../../lib/format.js'
+
+// «رتّب جدولك»: نرتب شعب مواد الترم الجاي في جداول بدون تعارض.
+// دوال "pure": تاخذ بيانات وترجع نتيجة، بدون شاشة ولا إنترنت، فنختبرها لحالها (schedule.test.js).
+//
+// الشعبة (من sections-<term>.json):
+//   { c: 'نال 1220', crn: '25796', s: '171', g: 'm'|'f', seats, max, t: 'المحاضر',
+//     m: [[[0, 2], '0825', '0915', 0]],                 ← المحاضرات: [[الأيام], البداية, النهاية, عن بعد؟ (1/0)]
+//     x: { date: '2027-01-03', b: '1000', e: '1200' } } ← الاختبار النهائي (أو null)
+//   الأيام: ٠ الأحد … ٤ الخميس. «عن بعد» = القاعة مكتوب فيها «عن بعد» في الخدمات الذاتية.
+
+export const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس']
+const MAX_FOUND = 5000 // نوقف البحث بعد هالعدد من الجداول الصحيحة، عشان الجوال ما يعلق
+const MAX_STEPS = 200000 // ونوقف لو جربنا تركيبات كثيرة مرة
+
+// «0825» ← دقايق من بداية اليوم (٥٠٥).
+export const toMinutes = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(2, 4))
+
+// مواعيد الشعبة مفرودة: موعد لكل يوم.
+export function meetingsOf(section) {
+  const out = []
+  for (const [days, begin, end, online] of section.m ?? []) {
+    for (const day of days) out.push({ day, start: toMinutes(begin), end: toMinutes(end), online: online === 1 })
+  }
+  return out
+}
+
+// تعارض = نفس اليوم والأوقات متداخلة. (حتى عن بعد: ما تقدر تحضر محاضرتين بنفس الوقت.)
+export function sectionsConflict(a, b) {
+  const mb = meetingsOf(b)
+  return meetingsOf(a).some((x) => mb.some((y) => x.day === y.day && x.start < y.end && y.start < x.end))
+}
+
+// تعارض الاختبارات النهائية: نفس اليوم والأوقات متداخلة. يرجّع أزواج المواد المتعارضة.
+export function examClashes(sections) {
+  const withExam = sections.filter((s) => s.x?.date)
+  const clashes = []
+  for (let i = 0; i < withExam.length; i++) {
+    for (let j = i + 1; j < withExam.length; j++) {
+      const a = withExam[i].x
+      const b = withExam[j].x
+      if (a.date === b.date && toMinutes(a.b) < toMinutes(b.e) && toMinutes(b.b) < toMinutes(a.e)) clashes.push([withExam[i].c, withExam[j].c])
+    }
+  }
+  return clashes
+}
+
+// هل الشعبة تمشي مع فلاتر الطالب؟ الفلاتر تخص المحاضرات الحضورية بس.
+export function passesFilters(section, { daysOff = [], earliest = null, latest = null, openOnly = false } = {}) {
+  if (openOnly && !(section.seats > 0)) return false
+  return meetingsOf(section)
+    .filter((m) => !m.online)
+    .every((m) => !daysOff.includes(m.day) && (earliest === null || m.start >= earliest) && (latest === null || m.end <= latest))
+}
+
+// كيف يحس الطالب بالجدول: كم يوم يداوم حضوري، وكم دقيقة فراغ بين المحاضرات، ومتى يبدأ.
+export function scoreSchedule(sections) {
+  const byDay = {}
+  for (const m of sections.flatMap(meetingsOf)) if (!m.online) (byDay[m.day] ??= []).push(m)
+  let gaps = 0
+  let earliest = Infinity
+  for (const list of Object.values(byDay)) {
+    list.sort((a, b) => a.start - b.start)
+    earliest = Math.min(earliest, list[0].start)
+    for (let i = 1; i < list.length; i++) gaps += Math.max(0, list[i].start - list[i - 1].end)
+  }
+  return { days: Object.keys(byDay).map(Number).sort(), gaps, earliest: earliest === Infinity ? null : earliest }
+}
+
+// الجداول كلها: لكل مادة شعبة وحدة، وما فيه تعارض.
+// يرجّع: الجداول مرتبة (الأقل أيام، بعدها الأقل فراغ، بعدها الأبدأ متأخر)،
+// والمواد اللي ما لها شعب في مقره (missing)، واللي شعبها كلها ما تمشي مع الفلاتر (blocked).
+export function buildSchedules({ courses, sections, campus, filters = {}, limit = 200 }) {
+  const missing = []
+  const blocked = []
+  const options = []
+  for (const course of courses) {
+    const all = sections.filter((s) => s.c === course && s.g === campus)
+    if (all.length === 0) {
+      missing.push(course)
+      continue
+    }
+    // شعبة بلا وقت (لسا ما تحدد) ما تتعارض مع شي، فتفوز بالغلط. نستخدمها بس لو ما فيه غيرها.
+    const timed = all.filter((s) => s.m?.length > 0)
+    const fit = (timed.length > 0 ? timed : all).filter((s) => passesFilters(s, filters))
+    if (fit.length === 0) blocked.push(course)
+    else options.push({ course, sections: fit })
+  }
+
+  // نبدأ بالمادة اللي شعبها أقل: يقل البحث كثير (اسمه backtracking: نرجع خطوة أول ما نلقى تعارض).
+  options.sort((a, b) => a.sections.length - b.sections.length)
+  const found = []
+  let steps = 0
+  const picked = []
+  function search(i) {
+    if (found.length >= MAX_FOUND || steps >= MAX_STEPS) return
+    if (i === options.length) {
+      found.push([...picked])
+      return
+    }
+    for (const s of options[i].sections) {
+      steps++
+      if (picked.some((p) => sectionsConflict(p, s))) continue
+      picked.push(s)
+      search(i + 1)
+      picked.pop()
+    }
+  }
+  if (options.length > 0 && blocked.length === 0) search(0)
+
+  const schedules = found
+    .map((list) => ({ sections: list, ...scoreSchedule(list) }))
+    .sort((a, b) => a.days.length - b.days.length || a.gaps - b.gaps || (b.earliest ?? 0) - (a.earliest ?? 0))
+    .slice(0, limit)
+
+  return { schedules, total: found.length, capped: found.length >= MAX_FOUND || steps >= MAX_STEPS, missing, blocked }
+}
+
+// «1325» ← «١:٢٥ م»
+export function formatTime(minutes) {
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  const h12 = ((h + 11) % 12) + 1
+  return `${ar(h12)}:${m < 10 ? ar(0) : ''}${ar(m)} ${h < 12 ? 'ص' : 'م'}`
+}

@@ -39,3 +39,11 @@ export function coursesCount(n) {
   if (n >= 3 && n <= 10) return `${ar(n)} مواد`
   return `${ar(n)} مادة`
 }
+
+// «مقعد واحد» / «مقعدين» / «٥ مقاعد» / «١٢ مقعد»
+export function seatsCount(n) {
+  if (n === 1) return 'مقعد واحد'
+  if (n === 2) return 'مقعدين'
+  if (n >= 3 && n <= 10) return `${ar(n)} مقاعد`
+  return `${ar(n)} مقعد`
+}

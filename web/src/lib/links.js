@@ -7,5 +7,3 @@ export const SELF_SERVICE_URL = 'https://bstss.imamu.edu.sa/StudentSelfService'
 export const HOWTO_REPORT_URL = 'https://vt.tiktok.com/ZS4Cm2gjB/'
 export const HOWTO_TRANSCRIPT_URL = 'https://www.tiktok.com/@imsiu/video/7698375785392082183' // حساب الجامعة الرسمي
 
-// «ترتيبه»: يرتب أوقات الشعب بعد ما يعرف موادّه.
-export const TARTEBAH_URL = 'https://trtebh.com/'
