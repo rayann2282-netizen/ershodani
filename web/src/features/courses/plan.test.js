@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildPlan, gradeStatus, openGroups, loadHours, locksIfRemoved } from './plan.js'
+import { buildPlan, gradeStatus, openGroups, loadHours, locksIfRemoved, reviewPlan } from './plan.js'
 import { demoStudent, studentForState } from '../../data/mockStudents.js'
 
 describe('gradeStatus', () => {
@@ -170,5 +170,69 @@ describe('locksIfRemoved', () => {
 
   it('locks nothing for a course that is no one’s prerequisite', () => {
     expect(locksIfRemoved('ذاع 1001', { transcript: [] })).toEqual([])
+  })
+})
+
+describe('reviewPlan — is the student still on their study plan?', () => {
+  it('is on track when nothing was removed', () => {
+    const review = reviewPlan({ student: demoStudent })
+    expect(review.onTrack).toBe(true)
+    expect(review.behindHours).toBe(0)
+    expect(review.willLock).toEqual([])
+  })
+
+  it('warns when a late course is removed, and lists what it will lock', () => {
+    const review = reviewPlan({ student: demoStudent, removed: ['نال 1200'] })
+    expect(review.onTrack).toBe(false)
+    expect(review.removedLate).toEqual(['نال 1200'])
+    expect(review.behindHours).toBe(2)
+    expect(review.willLock).toEqual(['نال 1290', 'نال 1480', 'نال 1497', 'نال 1483'])
+  })
+
+  it('adds up hours from removed current-level courses, without counting a lock twice', () => {
+    const review = reviewPlan({ student: demoStudent, removed: ['نال 1220', 'نال 1241'] })
+    expect(review.removedLevel).toEqual(['نال 1220', 'نال 1241'])
+    expect(review.behindHours).toBe(7) // ٤ + ٣
+    const unique = new Set(review.willLock)
+    expect(unique.size).toBe(review.willLock.length)
+    expect(review.willLock).toContain('نال 1310')
+  })
+
+  it('does not list a course as locked if the student removed it too', () => {
+    const review = reviewPlan({ student: demoStudent, removed: ['حسب 1250', 'نال 1350'] })
+    expect(review.willLock).toEqual([])
+  })
+
+  it('ignores removed courses that are not in the plan', () => {
+    const review = reviewPlan({ student: demoStudent, removed: ['ذاع 1001'] })
+    expect(review.onTrack).toBe(true)
+  })
+})
+
+describe('buildPlan — files downloaded mid-term', () => {
+  // الطالب يدرس مواد مستواه الحين: بدون تقدير في السجل = «م».
+  const nowStudying = ['نال 1220', 'نال 1241', 'حسب 1250', 'عال 1322']
+  const student = {
+    ...demoStudent,
+    transcript: [...demoStudent.transcript, ...nowStudying.map((course) => ({ course, grade: 'م' }))],
+  }
+  const plan = buildPlan({ student })
+
+  it('leaves the courses taken this term out of the next plan', () => {
+    const keys = [...plan.late, ...plan.eligible].map((c) => c.key)
+    for (const key of nowStudying) expect(keys).not.toContain(key)
+  })
+
+  it('moves on to the next level', () => {
+    expect(plan.eligible.length).toBeGreaterThan(0)
+    expect(plan.eligible.every((c) => c.level > demoStudent.currentLevel.level)).toBe(true)
+  })
+
+  it('lists the courses the student is taking now', () => {
+    expect(plan.inProgress).toEqual(expect.arrayContaining(nowStudying))
+  })
+
+  it('does not count a course taken now as locked if another is removed', () => {
+    expect(locksIfRemoved('نال 1200', student)).not.toContain('نال 1220')
   })
 })

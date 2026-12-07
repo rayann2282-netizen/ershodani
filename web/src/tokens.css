@@ -55,4 +55,5 @@
 
   /* Layout */
   --screen-max: 430px;
+  --screen-max-wide: 480px; /* الكمبيوتر: العمود أعرض شوي */
 }

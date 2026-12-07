@@ -831,3 +831,51 @@ button {
   overflow-y: auto;
   min-height: 0;
 }
+
+/* ---------- الكمبيوتر (شاشة عريضة) ----------
+   الجوال ما يتغير فيه شي: كل هذا يشتغل بس لو الشاشة ٩٠٠px أو أعرض.
+   (الرقم مكتوب هنا لأن @media ما تقبل متغيرات CSS.)
+   الصفحة تصير مثل نافذة تطبيق في النص، والنوافذ تطلع في نص الشاشة بدل ما تطلع من تحت. */
+@media (min-width: 900px) {
+  .screen {
+    max-width: var(--screen-max-wide);
+    min-height: calc(100dvh - 2 * var(--space-4));
+    margin-block-start: var(--space-4);
+    padding: var(--space-2) var(--space-4) var(--space-4);
+    border: var(--border) solid var(--color-line);
+    border-radius: var(--radius-sheet);
+  }
+  .credit {
+    max-width: var(--screen-max-wide);
+  }
+  .scrim:not(.scrim--side) {
+    align-items: center;
+    padding: var(--space-4);
+  }
+  .sheet {
+    max-width: var(--screen-max-wide);
+    max-height: 85dvh;
+    border-radius: var(--radius-sheet);
+    padding: var(--space-3) var(--space-4) var(--space-4);
+    overflow-y: auto;
+  }
+  .sheet__handle {
+    display: none;
+  }
+}
+
+/* «مراجعة خطتك» في صفحة الخطة. */
+.review-ok {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-accent);
+  font-weight: 600;
+}
+.review-list {
+  margin: 0;
+  padding-inline-start: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}

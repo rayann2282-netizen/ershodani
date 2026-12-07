@@ -35,6 +35,22 @@ function studentFromRecord(record, markedPassed) {
   }
 }
 
+// قبل ٢٠٢٦-١١-٣٠ كان الحمل واللي شاله في المتصفح (localStorage). لو حسابه فاضي منها
+// ولقيناها في المتصفح، ناخذها (وتنحفظ في حسابه تلقائي)، ونمسحها من المتصفح.
+function withOldBrowserChoices(saved, userId) {
+  if (!userId || saved.load !== null || saved.removed.length > 0) return saved
+  try {
+    const oldLoad = localStorage.getItem(`ershodani.load.${userId}`)
+    const oldRemoved = JSON.parse(localStorage.getItem(`ershodani.removed.${userId}`) ?? '[]')
+    localStorage.removeItem(`ershodani.load.${userId}`)
+    localStorage.removeItem(`ershodani.removed.${userId}`)
+    if (!oldLoad && !oldRemoved.length) return saved
+    return { ...saved, load: oldLoad ?? null, removed: Array.isArray(oldRemoved) ? oldRemoved : [] }
+  } catch {
+    return saved
+  }
+}
+
 export function StudentProvider({ children }) {
   const { user, ready } = useAuth()
   const userId = user?.id ?? null
@@ -51,7 +67,8 @@ export function StudentProvider({ children }) {
       if (!active) return
       saved.record?.groups?.forEach((g) => registerCourseNames(g.names))
       lastSaved.current = saved
-      setProgress(saved)
+      // قبل كانت هالاختيارات في المتصفح بس. لو لقيناها هناك، ننقلها لحسابه مرة وحدة.
+      setProgress(withOldBrowserChoices(saved, userId))
       setLoaded(true)
     })
     return () => {
@@ -76,7 +93,7 @@ export function StudentProvider({ children }) {
   const setGpaInputs = (inputs) => setProgress((p) => ({ ...p, gpaInputs: inputs }))
   const resetProgress = async () => {
     await clearProgress(userId)
-    const next = { ...EMPTY_PROGRESS, record }
+    const next = { ...EMPTY_PROGRESS, record, load: progress.load, removed: progress.removed } // الحمل واللي شاله يبقون
     lastSaved.current = next
     setProgress(next)
   }
@@ -101,41 +118,12 @@ export function StudentProvider({ children }) {
     [record, markedPassed],
   )
 
-  // الحمل (خفيف، متوسط، ثقيل): نحفظه في المتصفح لكل حساب، راحة للطالب بس.
-  const [load, setLoadState] = useState(DEFAULT_LOAD)
-  useEffect(() => {
-    try {
-      setLoadState(localStorage.getItem(`ershodani.load.${userId}`) ?? DEFAULT_LOAD)
-    } catch {
-      setLoadState(DEFAULT_LOAD)
-    }
-  }, [userId])
-  function setLoad(next) {
-    setLoadState(next)
-    try {
-      localStorage.setItem(`ershodani.load.${userId}`, next)
-    } catch {
-      // المتصفح ما سمح بالحفظ: يبقى لين يسكّر الصفحة
-    }
-  }
-
-  // المواد اللي شالها من خطته بنفسه (بعد ما أكّد). نفس فكرة الحمل: في المتصفح، لكل حساب.
-  const [removed, setRemovedState] = useState([])
-  useEffect(() => {
-    try {
-      setRemovedState(JSON.parse(localStorage.getItem(`ershodani.removed.${userId}`) ?? '[]'))
-    } catch {
-      setRemovedState([])
-    }
-  }, [userId])
-  function setRemoved(next) {
-    setRemovedState(next)
-    try {
-      localStorage.setItem(`ershodani.removed.${userId}`, JSON.stringify(next))
-    } catch {
-      // المتصفح ما سمح بالحفظ: يبقى لين يسكّر الصفحة
-    }
-  }
+  // الحمل (خفيف، متوسط، ثقيل) والمواد اللي شالها من خطته: ينحفظون في حسابه مع باقي تقدمه،
+  // فيلقى خطته نفسها في أي جهاز. نحفظ اختياراته بس، والخطة نفسها تنحسب كل مرة.
+  const load = progress.load ?? DEFAULT_LOAD
+  const removed = progress.removed
+  const setLoad = (next) => setProgress((p) => ({ ...p, load: next }))
+  const setRemoved = (list) => setProgress((p) => ({ ...p, removed: list }))
 
   const value = { student, hasRecord: Boolean(record), loaded, chosenElectives, setChosenElectives, markedPassed, setMarkedPassed, gpaInputs, setGpaInputs, resetProgress, applyUpload, load, setLoad, maxHours: loadHours(load), removed, setRemoved }
   // ما نعرض الشاشات قبل ما نقرأ المحفوظ، عشان ما تبدأ فاضية وبعدين تتغيّر.

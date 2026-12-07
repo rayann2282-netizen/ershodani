@@ -5,7 +5,7 @@ import { BackHeader } from '../../components/BackHeader.jsx'
 import { SignOutLink } from '../auth/SignOutLink.jsx'
 import { AlertIcon, CheckIcon, CloseIcon, LockIcon, Spinner } from '../../components/Icons.jsx'
 import { useStudent } from './StudentContext.jsx'
-import { LOADS, buildPlan, locksIfRemoved } from './plan.js'
+import { LOADS, buildPlan, locksIfRemoved, reviewPlan } from './plan.js'
 import { studentForState } from '../../data/mockStudents.js'
 import { MAX_HOURS, courseName } from '../../data/studyPlan.js'
 import { ar, coursesCount, courseCode, hoursCount, hoursShort } from '../../lib/format.js'
@@ -42,6 +42,7 @@ export default function PlanScreen() {
   const setDeferred = ctx.setRemoved
   const [confirmRemove, setConfirmRemove] = useState(null) // المادة اللي ينتظر تأكيد شيلها
   const plan = buildPlan({ student, chosenElectives: chosen, deferred, maxHours: ctx.maxHours })
+  const review = reviewPlan({ student, removed: deferred, chosenElectives: chosen, maxHours: ctx.maxHours })
 
   // حفظ الصورة: idle ← loading ← done (أو error).
   // نصوّر الخطة بـ html-to-image (نحمّلها بس لما يضغط الزر)، وبعدها:
@@ -61,6 +62,8 @@ export default function PlanScreen() {
       const blob = await toBlob(node, {
         pixelRatio: 2,
         backgroundColor: getComputedStyle(document.body).backgroundColor,
+        // على الكمبيوتر الصفحة لها إطار؛ ما نبيه في الصورة.
+        style: { border: '0', borderRadius: '0', margin: '0' },
         // الأزرار ورسائل الحفظ ما تطلع في الصورة، بس الخطة.
         filter: (el) => !(el.classList?.contains('footer') || el.classList?.contains('icon-btn') || el.dataset?.noCapture !== undefined),
       })
@@ -119,6 +122,10 @@ export default function PlanScreen() {
             {ar(plan.totalHours)} من {ar(plan.maxHours)} ساعة
           </span>
         </div>
+        {/* مواد بدون تقدير في سجله = يدرسها الحين. نوضح إننا حسبناه بينجح فيها. */}
+        {plan.inProgress.length > 0 && (
+          <div className="caption muted">حسبنا إنك بتنجح في {coursesCount(plan.inProgress.length)} تدرسها هالترم</div>
+        )}
       </div>
 
       {/* الحمل: كم ساعة يبي هالترم. ما يطلع في صورة الخطة. */}
@@ -140,6 +147,8 @@ export default function PlanScreen() {
           </div>
         </div>
       )}
+
+      <PlanReview review={review} />
 
       <div className="stack grow" style={{ gap: 0 }}>
         {plan.late.length > 0 && <div className="section-label" style={{ paddingBlock: 'var(--space-1)' }}>متأخرة عليك · خذها أول</div>}
@@ -306,6 +315,40 @@ export default function PlanScreen() {
       {/* نافذة «مادة مقفلة» تطلع هنا فوق الخطة */}
       <Outlet context={{ plan, student }} />
     </main>
+  )
+}
+
+// «مراجعة خطتك»: هل هو ماشي على خطته الدراسية؟ القواعد في reviewPlan (plan.js).
+// ما تطلع في صورة الخطة.
+const LOCK_NAMES_SHOWN = 3
+function PlanReview({ review }) {
+  if (review.onTrack) {
+    return (
+      <div className="review-ok caption" data-no-capture>
+        <CheckIcon size={16} width={3} />
+        <span>خطتك ماشية على الخطة الدراسية</span>
+      </div>
+    )
+  }
+  const names = (keys) => keys.map((k) => `«${courseName(k)}»`).join('، ')
+  const shownLocks = review.willLock.slice(0, LOCK_NAMES_SHOWN)
+  const moreLocks = review.willLock.length - shownLocks.length
+  return (
+    <section role="status" className="alert" data-no-capture aria-label="مراجعة خطتك">
+      <div className="alert__title"><span className="warn"><AlertIcon size={18} /></span>خطتك طلعت عن الخطة الدراسية</div>
+      <ul className="alert__body review-list">
+        {review.removedLate.length > 0 && <li>شلت {names(review.removedLate)}، وهي متأخرة عليك من قبل. كل ما أجّلتها تتأخر أكثر.</li>}
+        {review.removedLevel.length > 0 && <li>شلت {coursesCount(review.removedLevel.length)} من مستواك: {names(review.removedLevel)}.</li>}
+        <li>كذا بتتأخر عن خطتك {hoursCount(review.behindHours)}.</li>
+        {shownLocks.length > 0 && (
+          <li>
+            وبيتقفل عليك بعدين: {names(shownLocks)}
+            {moreLocks > 0 && ` و${coursesCount(moreLocks)} غيرها`}.
+          </li>
+        )}
+      </ul>
+      <div className="alert__body">تقدر ترجّعها من «شلتها من خطتك» تحت.</div>
+    </section>
   )
 }
 

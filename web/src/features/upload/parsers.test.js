@@ -99,6 +99,29 @@ describe('parseTranscript', () => {
   })
 })
 
+describe('parseTranscript — courses this term (no grade yet)', () => {
+  // نفس السجل الوهمي، ومعه مادة يدرسها الطالب الحين (بدون تقدير)، وسطر فيه رمز بس (مو صف مادة).
+  const pages = [
+    {
+      items: [
+        ...transcriptPages[0].items,
+        item('ﻧﺎﻝ١٢٢٠', 359, 396), item('ﻣﻘﺪﻣﺔ ﻓﻲ ﻗﻮﺍﻋﺪ ﺍﻟﺒﻴﺎﻧﺎﺕ', 260, 396), item('٤', 174, 396),
+        item('ﻧﺎﻝ١٢٩٠', 359, 380),
+      ],
+    },
+  ]
+  const result = parseTranscript(pages)
+  const find = (key) => result.transcript.find((t) => t.course === key)
+
+  it('reads a course with no grade as in progress (م)', () => {
+    expect(find('نال 1220')?.grade).toBe('م')
+  })
+
+  it('ignores a line that has a course code but is not a course row', () => {
+    expect(find('نال 1290')).toBeUndefined()
+  })
+})
+
 describe('parseReport', () => {
   const result = parseReport(reportPages)
 

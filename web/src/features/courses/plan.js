@@ -33,6 +33,9 @@ function blocksMandatory(key, courses) {
 export function buildPlan({ student, chosenElectives = [], deferred = [], courses = COURSES, maxHours = MAX_HOURS }) {
   const status = latestStatusByCourse(student.transcript)
   const isSatisfied = (key) => status[key] === 'passed' || status[key] === 'in-progress'
+  // مواد يدرسها هالترم: بيخلصها، فما تدخل خطة الترم الجاي. (اللي تعتمد عليها تطلع «تنفتح لك إذا تجاوزت…».)
+  const done = (key) => status[key] === 'passed' || status[key] === 'in-progress'
+  const inProgress = Object.keys(status).filter((key) => status[key] === 'in-progress')
 
   // ١. المتأخرة: ما تجاوزها أو انسحب منها. (المتطلبات الجامعية الإجبارية مو متأخرة:
   //    ياخذها أي ترم، فتطلع له في «اختر متطلباتك».)
@@ -48,7 +51,7 @@ export function buildPlan({ student, chosenElectives = [], deferred = [], course
   const prereqsOf = (key) => courses[key]?.prereqs ?? []
   const conditionalOn = (key) => prereqsOf(key).filter((p) => status[p] === 'in-progress')
   for (const key of student.currentLevel.courses) {
-    if (lateKeys.includes(key) || status[key] === 'passed') continue
+    if (lateKeys.includes(key) || done(key)) continue
     const blockedBy = prereqsOf(key).filter((p) => !isSatisfied(p))
     if (blockedBy.length > 0) locked.push({ key, blockedBy })
     else eligible.push({ key, hours: courseHours(key), conditionalOn: conditionalOn(key), level: student.currentLevel.level })
@@ -61,7 +64,7 @@ export function buildPlan({ student, chosenElectives = [], deferred = [], course
   const laterLevels = (student.remainingLevels ?? []).filter((l) => l.level > (student.currentLevel.level ?? 0))
   laterLevels.forEach((lvl, index) => {
     for (const key of lvl.courses) {
-      if (thisTerm.has(key) || status[key] === 'passed') continue
+      if (thisTerm.has(key) || done(key)) continue
       const blockedBy = prereqsOf(key).filter((p) => !isSatisfied(p))
       if (blockedBy.length > 0) {
         // نعرض المقفلة بس من المستوى اللي بعده مباشرة، عشان القائمة ما تطول.
@@ -110,6 +113,7 @@ export function buildPlan({ student, chosenElectives = [], deferred = [], course
     remainingHours: Math.max(0, maxHours - totalHours),
     overBy,
     deferSuggestion,
+    inProgress,
     isEmpty: planned.length === 0 && locked.length === 0,
   }
 }
@@ -140,7 +144,7 @@ export function locksIfRemoved(key, student, courses = COURSES) {
   while (queue.length > 0) {
     const current = queue.shift()
     for (const [course, info] of Object.entries(courses)) {
-      if (course === key || locked.includes(course) || status[course] === 'passed') continue
+      if (course === key || locked.includes(course) || status[course] === 'passed' || status[course] === 'in-progress') continue
       if (info.prereqs.includes(current)) {
         locked.push(course)
         queue.push(course)
@@ -148,4 +152,33 @@ export function locksIfRemoved(key, student, courses = COURSES) {
     }
   }
   return locked
+}
+
+// «مراجعة خطتك»: هل الطالب ماشي على خطته الدراسية، ولا انحرف عنها؟
+// قواعد واضحة (بدون ذكاء اصطناعي): نقارن اللي شاله بالخطة الكاملة قبل ما يشيل شي.
+// - شال مادة متأخرة عليه ← بيتأخر أكثر.
+// - شال مادة من مستواه ← خطته الدراسية تحطها هالترم، فبيتأخر عنها.
+// - وش المواد اللي بتتقفل عليه بعدين بسبب اللي شاله.
+// مواد المستوى اللي بعده (اللي عبّينا فيها الفراغ) إضافة، فشيلها ما يعتبر انحراف.
+export function reviewPlan({ student, removed = [], chosenElectives = [], maxHours = MAX_HOURS, courses = COURSES }) {
+  const full = buildPlan({ student, chosenElectives, courses, maxHours })
+  const currentLevel = student.currentLevel.level
+  const removedLate = full.late.filter((c) => removed.includes(c.key))
+  const removedLevel = full.eligible.filter((c) => c.level === currentLevel && removed.includes(c.key))
+  const behindHours = [...removedLate, ...removedLevel].reduce((sum, c) => sum + c.hours, 0)
+
+  const willLock = []
+  for (const c of [...removedLate, ...removedLevel]) {
+    for (const key of locksIfRemoved(c.key, student, courses)) {
+      if (!willLock.includes(key) && !removed.includes(key)) willLock.push(key)
+    }
+  }
+
+  return {
+    onTrack: behindHours === 0,
+    removedLate: removedLate.map((c) => c.key),
+    removedLevel: removedLevel.map((c) => c.key),
+    behindHours,
+    willLock,
+  }
 }

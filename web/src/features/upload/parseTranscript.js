@@ -54,8 +54,12 @@ export function parseTranscript(pages) {
     const code = row.cells.map((c) => splitGluedCode(c.text)).find(Boolean)
     if (!code) continue
     const grade = row.cells.map((c) => c.text.replace(/\s/g, '')).find((t) => GRADES.includes(t))
-    if (!grade) continue
-    entries.set(courseKey(code.prefix, code.number), { grade: normalizeGrade(grade), term: termByHalf[row.half] ?? null, name: courseNameIn(row) })
+    // مادة بدون تقدير = يدرسها هالترم: الطالب ينزّل السجل والترم لسا شغال.
+    // نعطيها «م» (مستمر)، عشان الخطة تعرف إنه بيخلصها وتبدأ من اللي بعدها.
+    // نتأكد إنه صف مادة فعلًا (فيه عدد الوحدات)، مو سطر ثاني فيه رمز بالصدفة.
+    const hasHours = row.cells.some((c) => /^[\d٠-٩]{1,2}$/.test(c.text.trim()))
+    if (!grade && !hasHours) continue
+    entries.set(courseKey(code.prefix, code.number), { grade: grade ? normalizeGrade(grade) : 'م', term: termByHalf[row.half] ?? null, name: courseNameIn(row) })
   }
 
   const transcript = [...entries].map(([course, e]) => ({ course, grade: e.grade, term: e.term, name: e.name }))
