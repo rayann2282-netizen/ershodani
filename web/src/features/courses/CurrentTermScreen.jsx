@@ -37,7 +37,7 @@ export default function CurrentTermScreen() {
 
   function finish(list) {
     setCurrent(list)
-    navigate(`/plan${params.get('state') ? `?state=${params.get('state')}` : ''}`)
+    navigate(`/home${params.get('state') ? `?state=${params.get('state')}` : ''}`)
   }
 
   return (

@@ -34,10 +34,10 @@ export default function LoginScreen() {
     params.get('state') === 'error' ? DEMO_ERROR : params.get('error') ? GOOGLE_ERROR : null, // قوقل يرجّع ?error=… لو صار شي
   )
 
-  // بعد الدخول نرجعه للشاشة اللي كان رايح لها، أو نبدأ من الرفع.
+  // بعد الدخول نرجعه للشاشة اللي كان رايح لها، أو للرئيسية (لو ما رفع ملفاته، الرئيسية توديه للرفع).
   // (?next= يجي من رجعة قوقل. نقبل بس روابط داخل الموقع.)
   const next = params.get('next')
-  const nextPath = (next?.startsWith('/') && !next.startsWith('//') ? next : null) ?? location.state?.from ?? '/upload'
+  const nextPath = (next?.startsWith('/') && !next.startsWith('//') ? next : null) ?? location.state?.from ?? '/home'
   if (ready && user) return <Navigate to={nextPath} replace />
 
   // لازم يوافق على الخصوصية قبل أي دخول (إيميل أو قوقل). لو وافق قبل من نفس الجوال، نتذكرها.

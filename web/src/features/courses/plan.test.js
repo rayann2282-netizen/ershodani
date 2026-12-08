@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildPlan, gradeStatus, openGroups, loadHours, locksIfRemoved, reviewPlan, currentTermOptions, withCurrentCourses } from './plan.js'
+import { buildPlan, gradeStatus, openGroups, loadHours, locksIfRemoved, reviewPlan, currentTermOptions, withCurrentCourses, dropImpact, progressSummary } from './plan.js'
 import { demoStudent, studentForState } from '../../data/mockStudents.js'
 
 describe('gradeStatus', () => {
@@ -284,5 +284,49 @@ describe('«وش تدرس هالترم؟» — picking this term’s courses by 
     const keys = [...plan.late, ...plan.eligible].map((c) => c.key)
     for (const key of picked) expect(keys).not.toContain(key)
     expect(plan.inProgress).toEqual(expect.arrayContaining(picked))
+  })
+})
+
+describe('dropping a course this term (حذف)', () => {
+  const current = ['نال 1200', 'نال 1220', 'نال 1241', 'حسب 1250', 'عال 1322', 'نال 1290']
+
+  it('marks a course the student will drop as withdrawn (ع), the rest as in progress (م)', () => {
+    const t = withCurrentCourses([], ['نال 1220', 'نال 1241'], ['نال 1241'])
+    expect(t.find((x) => x.course === 'نال 1220').grade).toBe('م')
+    expect(t.find((x) => x.course === 'نال 1241').grade).toBe('ع')
+  })
+
+  it('shows what dropping locks, and the course that needs it right after', () => {
+    const r = dropImpact({ student: demoStudent, current, key: 'نال 1241' })
+    expect(r.delays).toBe(true)
+    expect(r.direct).toEqual(expect.arrayContaining(['نال 1310']))
+    expect(r.chain).toEqual(expect.arrayContaining(['نال 1310', 'نال 1480', 'نال 1382', 'نال 1483']))
+    expect(r.lost).toEqual(['نال 1310']) // كانت في خطة الترم الجاي، وراحت
+  })
+
+  it('says dropping does not delay when nothing needs the course', () => {
+    const r = dropImpact({ student: demoStudent, current, key: 'نال 1200' })
+    expect(r.delays).toBe(false)
+    expect(r.chain).toEqual([])
+  })
+
+  it('puts the dropped course first in next term’s plan', () => {
+    const student = { ...demoStudent, transcript: withCurrentCourses(demoStudent.transcript, current, ['حسب 1250']) }
+    const plan = buildPlan({ student })
+    expect(plan.late.map((c) => c.key)).toContain('حسب 1250')
+    expect(plan.late.find((c) => c.key === 'حسب 1250').reason).toBe('withdrawn')
+  })
+})
+
+describe('progressSummary', () => {
+  it('counts earned hours against what is left, and after this term', () => {
+    const p = progressSummary(demoStudent)
+    expect(p.earned).toBe(55)
+    expect(p.total).toBeGreaterThan(p.earned)
+    expect(p.percent).toBe(Math.round((55 / p.total) * 100))
+    expect(p.afterThisTerm).toBe(p.percent) // ما حدد مواد هالترم
+
+    const taking = progressSummary({ ...demoStudent, transcript: withCurrentCourses(demoStudent.transcript, ['نال 1220']) })
+    expect(taking.afterThisTerm).toBeGreaterThan(taking.percent)
   })
 })

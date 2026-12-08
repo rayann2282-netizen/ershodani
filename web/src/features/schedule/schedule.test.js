@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { meetingsText } from './sectionsShared.jsx'
 import { buildSchedules, examClashes, formatTime, meetingsOf, passesFilters, scoreSchedule, sectionsConflict, toMinutes } from './schedule.js'
 
 // شعب مخترعة بنفس شكل الملف. الأيام: ٠ الأحد … ٤ الخميس.
@@ -123,5 +124,12 @@ describe('scoreSchedule and formatTime', () => {
     expect(formatTime(505)).toBe('٨:٢٥ ص')
     expect(formatTime(13 * 60 + 5)).toBe('١:٠٥ م')
     expect(formatTime(12 * 60)).toBe('١٢:٠٠ م')
+  })
+})
+
+describe('meetingsText', () => {
+  it('joins back-to-back periods and days with the same time', () => {
+    const s = sec('A', '1', [[[2, 4], '0825', '0915', 0], [[2, 4], '0920', '1010', 0], [[0], '0920', '1010', 0]])
+    expect(meetingsText(s)).toBe('الأحد ٩:٢٠ ص–١٠:١٠ ص · الثلاثاء والخميس ٨:٢٥ ص–١٠:١٠ ص')
   })
 })

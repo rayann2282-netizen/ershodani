@@ -149,7 +149,7 @@ export default function UploadScreen() {
       <input ref={input} type="file" accept="application/pdf,.pdf" multiple hidden onChange={handleFiles} />
       {/* لو عنده خطة من قبل، يقدر يرجع لها. أول مرة؟ ما فيه صفحة قبلها. */}
       {hasRecord ? (
-        <BackHeader to="/plan" label="رجوع لخطتك"><span className="muted">خطتك</span></BackHeader>
+        <BackHeader to="/home" label="رجوع للرئيسية"><span className="muted">الرئيسية</span></BackHeader>
       ) : (
         <header className="header">
           <LogoLockup />

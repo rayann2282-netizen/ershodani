@@ -8,6 +8,7 @@
 //   load: 'medium' | null,                 // الحمل (null = ثقيل)       ← plans.study_load
 //   removed: ['عال 2310'],                 // مواد شالها من خطته        ← plans.removed_courses
 //   current: ['نال 1220'],                 // مواد يدرسها هالترم        ← plans.current_courses
+//   dropping: ['نال 1220'],                // منها: ناوي يحذفها          ← plans.dropping_courses
 //   gpaInputs: { current, earned, planned, target } | null   // نصوص صفحة المعدل ← gpa_inputs
 // }
 // في gpaInputs: الحقل يكون null لو الطالب ما عدّله، عشان ياخذ رقم ملفاته.
@@ -18,7 +19,7 @@ import { supabase } from './supabaseClient.js'
 import { ar, parseNumber } from './format.js'
 
 // record = اللي قريناه من ملفاته (السجل والكشف)، أو null لو ما رفع للحين.
-export const EMPTY_PROGRESS = { markedPassed: [], chosenElectives: [], load: null, removed: [], current: [], gpaInputs: null, record: null }
+export const EMPTY_PROGRESS = { markedPassed: [], chosenElectives: [], load: null, removed: [], current: [], dropping: [], gpaInputs: null, record: null }
 
 const LOAD_KEYS = ['light', 'medium', 'heavy'] // نفس اللي في قاعدة البيانات (0005)
 const MAX_REMOVED = 40
@@ -81,7 +82,7 @@ export async function loadProgress(userId) {
     supabase.from('student_courses').select('course_code, course_name, grade, term, marked_passed'),
     supabase
       .from('plans')
-      .select('current_level, level_courses, remaining_levels, mandatory_university, requirement_groups, cumulative_gpa, earned_hours, chosen_electives, study_load, removed_courses, current_courses, report_read_at')
+      .select('current_level, level_courses, remaining_levels, mandatory_university, requirement_groups, cumulative_gpa, earned_hours, chosen_electives, study_load, removed_courses, current_courses, dropping_courses, report_read_at')
       .maybeSingle(),
     supabase.from('gpa_inputs').select('current_gpa, completed_hours, planned_hours, target_gpa').maybeSingle(),
   ])
@@ -99,6 +100,7 @@ export async function loadProgress(userId) {
     load: p?.study_load ?? null,
     removed: p?.removed_courses ?? [],
     current: p?.current_courses ?? [],
+    dropping: p?.dropping_courses ?? [],
     gpaInputs: toGpaInputs(gpa.data),
     record: p?.report_read_at
       ? {
@@ -152,6 +154,7 @@ export async function saveUpload(userId, { report, transcript }, previous) {
       earned_hours: transcript.summary.earnedHours,
       chosen_electives: chosenElectives,
       current_courses: [], // ملفات جديدة: يحدد مواد هالترم من جديد (القديمة ممكن تكون من ترم فات)
+      dropping_courses: [],
       report_read_at: readAt,
     },
     { onConflict: 'user_id' },
@@ -162,6 +165,7 @@ export async function saveUpload(userId, { report, transcript }, previous) {
     markedPassed,
     chosenElectives,
     current: [],
+    dropping: [],
     record: {
       transcript: transcript.transcript,
       currentLevel: report.currentLevel,
@@ -200,6 +204,7 @@ export async function saveProgress(userId, progress, previous = EMPTY_PROGRESS) 
   if (progress.chosenElectives.join() !== previous.chosenElectives.join()) planRow.chosen_electives = progress.chosenElectives
   if (progress.load !== previous.load || progress.removed.join() !== previous.removed.join()) Object.assign(planRow, planChoicesRow(progress))
   if (progress.current.join() !== previous.current.join()) planRow.current_courses = currentCoursesRow(progress.current)
+  if (progress.dropping.join() !== previous.dropping.join()) planRow.dropping_courses = currentCoursesRow(progress.dropping)
   if (Object.keys(planRow).length) {
     tasks.push(supabase.from('plans').upsert({ user_id: userId, ...planRow }, { onConflict: 'user_id' }))
   }

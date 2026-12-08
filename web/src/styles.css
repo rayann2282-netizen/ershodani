@@ -337,6 +337,16 @@ button {
   display: flex;
   flex-direction: column;
 }
+.row--inset {
+  padding-inline: var(--space-2);
+}
+.row--inset .row__main {
+  flex: 1;
+  min-width: 0;
+}
+.row--inset:last-child {
+  border-block-end: 0;
+}
 .row__end {
   margin-inline-start: auto;
   color: var(--color-text-2);
@@ -986,4 +996,56 @@ button {
   border-radius: var(--radius-input);
   background: transparent;
   font-weight: 700;
+}
+
+/* ---------- الصفحة الرئيسية و«الشعب المتوفرة» ---------- */
+.progress--big {
+  height: var(--space-1);
+  background: var(--color-surface);
+}
+.progress--big .progress__fill {
+  height: var(--space-1);
+}
+.progress__fill--later {
+  display: flex;
+  background: color-mix(in srgb, var(--color-accent) 35%, transparent);
+}
+.progress__fill--done {
+  background: var(--color-accent);
+}
+.strike {
+  text-decoration: line-through;
+}
+.action {
+  min-height: var(--size-button);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  background: var(--color-surface);
+  border-radius: var(--radius-card);
+  color: var(--color-text);
+  transition: var(--press);
+}
+.action:active {
+  transform: scale(0.98);
+}
+.action__icon {
+  font-size: var(--text-title);
+  flex-shrink: 0;
+}
+.course-toggle {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: start;
+  padding-block-end: var(--space-2);
+}
+.chevron {
+  display: flex;
+  color: var(--color-text-2);
+  transition: transform 150ms ease;
+}
+.chevron--open {
+  transform: rotate(180deg);
 }

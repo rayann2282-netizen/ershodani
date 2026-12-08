@@ -87,14 +87,16 @@ export function StudentProvider({ children }) {
     return () => clearTimeout(timer)
   }, [progress, loaded, userId])
 
-  const { markedPassed, chosenElectives, gpaInputs, record, current } = progress
+  const { markedPassed, chosenElectives, gpaInputs, record, current, dropping } = progress
   const setMarkedPassed = (list) => setProgress((p) => ({ ...p, markedPassed: list }))
   const setChosenElectives = (list) => setProgress((p) => ({ ...p, chosenElectives: list }))
   const setGpaInputs = (inputs) => setProgress((p) => ({ ...p, gpaInputs: inputs }))
-  const setCurrent = (list) => setProgress((p) => ({ ...p, current: list }))
+  // لو شال مادة من «مواد هالترم»، تنشال من «بحذفها» بعد.
+  const setCurrent = (list) => setProgress((p) => ({ ...p, current: list, dropping: p.dropping.filter((c) => list.includes(c)) }))
+  const setDropping = (list) => setProgress((p) => ({ ...p, dropping: list }))
   const resetProgress = async () => {
     await clearProgress(userId)
-    const next = { ...EMPTY_PROGRESS, record, load: progress.load, removed: progress.removed, current } // الحمل واللي شاله ومواد هالترم يبقون
+    const next = { ...EMPTY_PROGRESS, record, load: progress.load, removed: progress.removed, current, dropping } // الحمل واللي شاله ومواد هالترم يبقون
     lastSaved.current = next
     setProgress(next)
   }
@@ -107,7 +109,7 @@ export function StudentProvider({ children }) {
       return 'offline'
     }
     result.record.groups.forEach((g) => registerCourseNames(g.names))
-    const next = { ...progress, record: result.record, markedPassed: result.markedPassed, chosenElectives: result.chosenElectives, current: result.current }
+    const next = { ...progress, record: result.record, markedPassed: result.markedPassed, chosenElectives: result.chosenElectives, current: result.current, dropping: result.dropping }
     lastSaved.current = next
     setProgress(next)
     return null
@@ -119,7 +121,7 @@ export function StudentProvider({ children }) {
     () => (record ? studentFromRecord(record, markedPassed) : { ...demoStudent, groups: withMandatoryGroup(demoStudent.groups, demoStudent.mandatoryUniversity) }),
     [record, markedPassed],
   )
-  const student = useMemo(() => ({ ...baseStudent, transcript: withCurrentCourses(baseStudent.transcript, current) }), [baseStudent, current])
+  const student = useMemo(() => ({ ...baseStudent, transcript: withCurrentCourses(baseStudent.transcript, current, dropping) }), [baseStudent, current, dropping])
 
   // الحمل (خفيف، متوسط، ثقيل) والمواد اللي شالها من خطته: ينحفظون في حسابه مع باقي تقدمه،
   // فيلقى خطته نفسها في أي جهاز. نحفظ اختياراته بس، والخطة نفسها تنحسب كل مرة.
@@ -128,7 +130,7 @@ export function StudentProvider({ children }) {
   const setLoad = (next) => setProgress((p) => ({ ...p, load: next }))
   const setRemoved = (list) => setProgress((p) => ({ ...p, removed: list }))
 
-  const value = { student, hasRecord: Boolean(record), loaded, chosenElectives, setChosenElectives, markedPassed, setMarkedPassed, gpaInputs, setGpaInputs, resetProgress, applyUpload, current, setCurrent, baseStudent, load, setLoad, maxHours: loadHours(load), removed, setRemoved }
+  const value = { student, hasRecord: Boolean(record), loaded, chosenElectives, setChosenElectives, markedPassed, setMarkedPassed, gpaInputs, setGpaInputs, resetProgress, applyUpload, current, setCurrent, dropping, setDropping, baseStudent, load, setLoad, maxHours: loadHours(load), removed, setRemoved }
   // ما نعرض الشاشات قبل ما نقرأ المحفوظ، عشان ما تبدأ فاضية وبعدين تتغيّر.
   return <StudentContext.Provider value={value}>{loaded ? children : null}</StudentContext.Provider>
 }

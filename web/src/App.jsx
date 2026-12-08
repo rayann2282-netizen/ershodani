@@ -12,6 +12,8 @@ import LockedSheet from './features/courses/LockedSheet.jsx'
 import ElectivesScreen from './features/courses/ElectivesScreen.jsx'
 import GpaScreen from './features/gpa/GpaScreen.jsx'
 import ScheduleScreen from './features/schedule/ScheduleScreen.jsx'
+import SectionsScreen from './features/schedule/SectionsScreen.jsx'
+import HomeScreen from './features/home/HomeScreen.jsx'
 import StatesScreen from './features/dev/StatesScreen.jsx'
 import PrivacyScreen from './features/privacy/PrivacyScreen.jsx'
 import WelcomeScreen from './features/welcome/WelcomeScreen.jsx'
@@ -35,6 +37,7 @@ export default function App() {
               {import.meta.env.DEV && <Route path="/states" element={<StatesScreen />} />}
               {/* هذي تحتاج إن الطالب رفع ملفاته */}
               <Route element={<RequireRecord />}>
+                <Route path="/home" element={<HomeScreen />} />
                 <Route path="/confirm" element={<ConfirmScreen />} />
                 <Route path="/current" element={<CurrentTermScreen />} />
                 <Route path="/plan" element={<PlanScreen />}>
@@ -43,6 +46,7 @@ export default function App() {
                 <Route path="/electives" element={<ElectivesScreen />} />
                 <Route path="/gpa" element={<GpaScreen />} />
                 <Route path="/schedule" element={<ScheduleScreen />} />
+                <Route path="/sections" element={<SectionsScreen />} />
               </Route>
             </Route>
             <Route path="*" element={<Navigate to="/login" replace />} />

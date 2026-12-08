@@ -5,46 +5,22 @@ import { AlertIcon, Spinner } from '../../components/Icons.jsx'
 import { useStudent } from '../courses/StudentContext.jsx'
 import { buildPlan } from '../courses/plan.js'
 import { courseName } from '../../data/studyPlan.js'
-import { ar, courseCode, coursesCount, seatsCount } from '../../lib/format.js'
+import { ar, courseCode, coursesCount } from '../../lib/format.js'
 import { DAYS, buildSchedules, examClashes, formatTime, meetingsOf } from './schedule.js'
+import { CampusPicker, SectionRow, formatDate, useCampus, useSections } from './sectionsShared.jsx'
 
 // «رتّب جدولك»: ناخذ مواد خطة الترم الجاي، ونرتب منها كل الجداول اللي ما فيها تعارض.
-// الشعب في ملف ثابت (يتحدّث كل ترم، شوف docs/update-sections.md). نحمّله بس لما يفتح هالصفحة.
-const loadSections = () => import('../../data/sections-144810.json').then((m) => m.default)
-
-const CAMPUS_KEY = 'ershodani.campus'
 const EARLIEST = [null, 8 * 60, 9 * 60, 10 * 60]
 const LATEST = [null, 12 * 60, 14 * 60, 16 * 60]
 const HOUR_PX = 44 // نفس --schedule-hour في tokens.css
-
-function readCampus() {
-  try {
-    return localStorage.getItem(CAMPUS_KEY)
-  } catch {
-    return null
-  }
-}
 
 export default function ScheduleScreen() {
   const { student, chosenElectives, removed, maxHours } = useStudent()
   const plan = buildPlan({ student, chosenElectives, deferred: removed, maxHours })
   const courses = [...plan.late, ...plan.eligible, ...plan.electives].map((c) => c.key)
 
-  const [data, setData] = useState(null)
-  const [loadError, setLoadError] = useState(false)
-  useEffect(() => {
-    loadSections().then(setData, () => setLoadError(true))
-  }, [])
-
-  const [campus, setCampusState] = useState(readCampus)
-  function setCampus(next) {
-    setCampusState(next)
-    try {
-      localStorage.setItem(CAMPUS_KEY, next)
-    } catch {
-      // المتصفح ما سمح: يختاره مرة ثانية بس
-    }
-  }
+  const { data, loadError } = useSections()
+  const [campus, setCampus] = useCampus()
 
   const [daysOff, setDaysOff] = useState([])
   const [earliest, setEarliest] = useState(null)
@@ -87,17 +63,7 @@ export default function ScheduleScreen() {
   if (!campus) {
     return (
       <Shell>
-        <div className="stack">
-          <h1 className="title">وين تدرس؟</h1>
-          <p className="muted">نعرض لك شعب مقرك بس.</p>
-        </div>
-        <div className="stack">
-          {Object.entries(data.campuses).map(([key, name]) => (
-            <button key={key} type="button" className="btn btn--secondary" onClick={() => setCampus(key)}>
-              {name}
-            </button>
-          ))}
-        </div>
+        <CampusPicker campuses={data.campuses} onPick={setCampus} />
       </Shell>
     )
   }
@@ -113,7 +79,7 @@ export default function ScheduleScreen() {
           <span className="display">{ar(result.total)}{result.capped ? '+' : ''}</span>
           <span className="title title--light muted">جدول بدون تعارض</span>
         </div>
-        <button type="button" className="link caption muted" onClick={() => setCampusState(null)}>غيّر المقر</button>
+        <button type="button" className="link caption muted" onClick={() => setCampus(null)}>غيّر المقر</button>
       </div>
 
       <section className="card" aria-label="فلاتر الجدول" data-no-capture>
@@ -251,40 +217,4 @@ function WeekGrid({ sections }) {
       )}
     </section>
   )
-}
-
-function SectionRow({ section: s }) {
-  const [copied, setCopied] = useState(false)
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(s.crn)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
-    } catch {
-      // المتصفح ما سمح بالنسخ: الرقم ظاهر قدامه
-    }
-  }
-  return (
-    <div className="row row--pad">
-      <span className="row__main">
-        <span className="semibold">{courseName(s.c)}</span>
-        <span className="caption muted">
-          شعبة {ar(s.s)}{s.t ? ` · ${s.t}` : ''} · {s.seats > 0 ? seatsCount(s.seats) : 'مليانة'}
-          {s.m.length === 0 && ' · وقتها ما تحدد للحين'}
-          {s.x?.date && ` · الاختبار ${formatDate(s.x.date)} ${formatTime(Number(s.x.b.slice(0, 2)) * 60 + Number(s.x.b.slice(2)))}`}
-        </span>
-      </span>
-      <button type="button" className="crn" onClick={copy} aria-label={`انسخ رقم الشعبة ${s.crn}`}>
-        <span dir="ltr">{copied ? 'انتسخ ✓' : s.crn}</span>
-      </button>
-    </div>
-  )
-}
-
-function formatDate(value) {
-  try {
-    return new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-arab', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(value))
-  } catch {
-    return value
-  }
 }

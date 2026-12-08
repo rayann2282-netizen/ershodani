@@ -19,6 +19,7 @@ const PLAN_IMAGE_NAME = 'ershodani-plan.png'
 const LATE_REASON = {
   failed: 'لم تتجاوزها · سجّلها هالترم عشان ما تتأخر',
   withdrawn: 'حذفتها الترم اللي فات (ع) · سجّلها هالترم عشان ما تتأخر',
+  dropping: 'بتحذفها الحين · سجّلها الترم الجاي عشان ما تتأخر',
   not_registered: 'متطلب جامعي ما سجلته',
 }
 
@@ -26,6 +27,7 @@ const LATE_REASON = {
 const SHORT_REASON = {
   failed: () => 'لم تتجاوزها',
   withdrawn: () => 'حذفتها (ع)',
+  dropping: () => 'بتحذفها الحين',
   not_registered: (key) => `${courseCode(key)} · متطلب جامعي ما سجلته`,
 }
 
@@ -42,6 +44,8 @@ export default function PlanScreen() {
   const setDeferred = ctx.setRemoved
   const [confirmRemove, setConfirmRemove] = useState(null) // المادة اللي ينتظر تأكيد شيلها
   const plan = buildPlan({ student, chosenElectives: chosen, deferred, maxHours: ctx.maxHours })
+  // المادة اللي قال في الرئيسية «بحذفها» تطلع «ع»، بس سببها «بتحذفها الحين» مو «حذفتها الترم اللي فات».
+  const reasonOf = (c) => (c.reason === 'withdrawn' && ctx.dropping.includes(c.key) ? 'dropping' : c.reason)
   const review = reviewPlan({ student, removed: deferred, chosenElectives: chosen, maxHours: ctx.maxHours })
 
   // حفظ الصورة: idle ← loading ← done (أو error).
@@ -112,7 +116,7 @@ export default function PlanScreen() {
 
   return (
     <main ref={screenRef} className="screen" style={{ gap: 'var(--space-1)' }}>
-      <BackHeader to="/confirm" label="رجوع لتأكيد المواد"><span className="muted">موادك</span></BackHeader>
+      <BackHeader to="/home" label="رجوع للرئيسية"><span className="muted">خطتك</span></BackHeader>
 
       <div className={save === 'done' ? 'snap stack' : 'stack'} style={{ gap: 0, borderRadius: 'var(--radius-card)' }}>
         <div className="muted" style={{ fontWeight: 500 }}>خطتك للترم الجاي</div>
@@ -165,7 +169,7 @@ export default function PlanScreen() {
                 <span className="row__end">{hoursShort(c.hours)}</span>
 <RemoveButton name={courseName(c.key)} onClick={() => setConfirmRemove(c.key)} />
               </div>
-              <div className="caption soft">{LATE_REASON[c.reason]}</div>
+              <div className="caption soft">{LATE_REASON[reasonOf(c)]}</div>
               <div className="chain" aria-label={`قفلت عليك: ${c.locks.map(courseName).join('، ')}`}>
                 <span className="chain__dot" />
                 {c.locks.map((k) => (
@@ -180,7 +184,7 @@ export default function PlanScreen() {
             <div key={c.key} className="row row--pad rise" style={rise(c.key)}>
               <span className="row__main">
                 <span>{courseName(c.key)}</span>
-                <span className="caption muted">{SHORT_REASON[c.reason](c.key)}</span>
+                <span className="caption muted">{SHORT_REASON[reasonOf(c)](c.key)}</span>
               </span>
               {plan.deferSuggestion === c.key && <span className="caption warn semibold">نقترح تأجيلها</span>}
               <span className="row__end">{hoursShort(c.hours)}</span>
@@ -384,7 +388,7 @@ function PlanLoading() {
 function PlanEmpty() {
   return (
     <main className="screen">
-      <BackHeader to="/confirm" label="رجوع لتأكيد المواد"><span className="muted">موادك</span></BackHeader>
+      <BackHeader to="/home" label="رجوع للرئيسية"><span className="muted">خطتك</span></BackHeader>
       <div className="stack stack--2 grow" style={{ justifyContent: 'center' }}>
         <div className="radio radio--on" style={{ width: 64, height: 64, borderRadius: 32, background: 'transparent', border: '2px solid var(--color-accent)', color: 'var(--color-accent)' }}>
           <CheckIcon size={28} />

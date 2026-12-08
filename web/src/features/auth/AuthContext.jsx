@@ -49,7 +49,7 @@ export function AuthProvider({ children }) {
 
   // الدخول بقوقل: نوديه لصفحة قوقل، وبعد ما يوافق يرجع لـ /login وSupabase يقرأ الجلسة من الرابط.
   // `next` = الصفحة اللي كان رايح لها، عشان نرجعه لها بعد الدخول.
-  async function signInWithGoogle(next = '/upload') {
+  async function signInWithGoogle(next = '/home') {
     const redirectTo = `${window.location.origin}/login?next=${encodeURIComponent(next)}`
     const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo } })
     return error ? messageFor(error) : null

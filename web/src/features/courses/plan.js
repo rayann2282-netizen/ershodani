@@ -1,7 +1,7 @@
 // بناء خطة الترم الجاي. دوال "pure": تاخذ بيانات وترجع نتيجة، بدون شاشة ولا إنترنت،
 // عشان نقدر نختبرها لحالها (plan.test.js).
 
-import { COURSES, EQUIVALENTS, MAX_HOURS, courseHours } from '../../data/studyPlan.js'
+import { COURSES, EQUIVALENTS, MAX_HOURS, UNIVERSITY_COURSE_HOURS, courseHours } from '../../data/studyPlan.js'
 
 // رموز التقديرات الرسمية (رموز التقديرات للمقررات).
 const PASSED = ['أ+', 'أ', 'ب+', 'ب', 'ج+', 'ج', 'د+', 'د', 'ند']
@@ -219,10 +219,59 @@ export function currentTermOptions(student) {
 }
 
 // المواد اللي قال إنه يدرسها هالترم ← تقدير «م» (مستمر) في سجله، والخطة تبدأ من اللي بعدها.
+// واللي ناوي يحذفها منها ← «ع» (انسحب): تصير متأخرة الترم الجاي، واللي تعتمد عليها تنقفل.
 // المادة اللي خلّصها ما نلمسها. واللي رسب فيها قبل ويعيدها الحين، تصير «م».
-export function withCurrentCourses(transcript, current) {
+export function withCurrentCourses(transcript, current, dropping = []) {
   if (!current?.length) return transcript
   const passed = new Set(transcript.filter((t) => gradeStatus(t.grade) === 'passed').map((t) => t.course))
   const taking = current.filter((c) => !passed.has(c))
-  return [...transcript.filter((t) => !taking.includes(t.course)), ...taking.map((course) => ({ course, grade: 'م', term: null, name: null }))]
+  const grade = (course) => (dropping.includes(course) ? 'ع' : 'م')
+  return [...transcript.filter((t) => !taking.includes(t.course)), ...taking.map((course) => ({ course, grade: grade(course), term: null, name: null }))]
+}
+
+// نسبة الإنجاز (تقريبية): الساعات اللي خلّصها ÷ (اللي خلّصها + اللي باقية عليه في ملفاته).
+// الباقي = مواد المستويات اللي ما خلّصها + المتطلبات الجامعية الناقصة.
+// afterThisTerm = لو نجح في مواد هالترم (اللي حددها).
+export function progressSummary(student) {
+  const status = latestStatusByCourse(student.transcript)
+  const keys = new Set([...student.currentLevel.courses, ...(student.remainingLevels ?? []).flatMap((l) => l.courses)])
+  let remaining = 0
+  let inProgress = 0
+  for (const key of keys) {
+    if (status[key] === 'passed') continue
+    remaining += courseHours(key)
+    if (status[key] === 'in-progress') inProgress += courseHours(key)
+  }
+  const groups = openGroups(student.groups ?? [])
+  for (const g of groups) {
+    remaining += g.remaining * UNIVERSITY_COURSE_HOURS
+    const taking = g.options.filter((key) => !keys.has(key) && status[key] === 'in-progress').length
+    inProgress += Math.min(taking, g.remaining) * UNIVERSITY_COURSE_HOURS
+  }
+  const earned = student.summary?.earnedHours ?? 0
+  const total = earned + remaining
+  const percent = (hours) => (total > 0 ? Math.round((hours / total) * 100) : 0)
+  return { earned, total, percent: percent(earned), afterThisTerm: percent(earned + inProgress) }
+}
+
+// «لو حذفت هالمادة، وش يصير؟» نقارن خطة الترم الجاي قبل وبعد الحذف.
+// student = من ملفاته بس (قبل مواد هالترم). current/dropping = اختياراته.
+// يرجّع: chain = كل اللي بينقفل عليه بسببها (سلسلة)، direct = اللي تعتمد عليها مباشرة،
+// delays = هل بيتأخر (لو ما تقفل شي، الحذف ما يأخره: ياخذها الترم الجاي وبس)،
+// lost = مواد كانت في خطة الترم الجاي وراحت، added = مواد جت بدالها.
+export function dropImpact({ student, current, dropping = [], key, chosenElectives = [], deferred = [], maxHours = MAX_HOURS, courses = COURSES }) {
+  const make = (drops) => ({ ...student, transcript: withCurrentCourses(student.transcript, current, drops) })
+  const before = make(dropping.filter((c) => c !== key))
+  const after = make([...new Set([...dropping, key])])
+  const keysOf = (p) => [...p.late, ...p.eligible, ...p.electives].map((c) => c.key)
+  const planBefore = keysOf(buildPlan({ student: before, chosenElectives, deferred, maxHours, courses }))
+  const planAfter = keysOf(buildPlan({ student: after, chosenElectives, deferred, maxHours, courses }))
+  const chain = locksIfRemoved(key, before, courses)
+  return {
+    chain,
+    direct: chain.filter((c) => courses[c]?.prereqs.includes(key)),
+    delays: chain.length > 0,
+    lost: planBefore.filter((c) => !planAfter.includes(c)),
+    added: planAfter.filter((c) => !planBefore.includes(c) && c !== key),
+  }
 }

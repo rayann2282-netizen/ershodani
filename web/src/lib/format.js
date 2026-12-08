@@ -47,3 +47,11 @@ export function seatsCount(n) {
   if (n >= 3 && n <= 10) return `${ar(n)} مقاعد`
   return `${ar(n)} مقعد`
 }
+
+// «شعبة وحدة» / «شعبتين» / «٥ شعب» / «١٢ شعبة»
+export function sectionsCount(n) {
+  if (n === 1) return 'شعبة وحدة'
+  if (n === 2) return 'شعبتين'
+  if (n >= 3 && n <= 10) return `${ar(n)} شعب`
+  return `${ar(n)} شعبة`
+}
