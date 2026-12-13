@@ -238,7 +238,7 @@ describe('buildPlan — files downloaded mid-term', () => {
 })
 
 describe('«وش تدرس هالترم؟» — picking this term’s courses by hand', () => {
-  it('lists late courses, then the current level, then the next level, each course once', () => {
+  it('lists late courses, then the current level and the ones after it, each course once', () => {
     const { sections } = currentTermOptions(demoStudent)
     expect(sections[0]).toEqual({ kind: 'late', keys: ['نال 1200'] })
     expect(sections[1].kind).toBe('level')
@@ -246,6 +246,29 @@ describe('«وش تدرس هالترم؟» — picking this term’s courses by 
     expect(sections[1].keys).toEqual(expect.arrayContaining(['نال 1220', 'نال 1241', 'حسب 1250', 'عال 1322']))
     const all = sections.flatMap((s) => s.keys)
     expect(new Set(all).size).toBe(all.length)
+  })
+
+  // طالبة عليها مادة من المستوى ٢ ومادة من ٣، وتدرس الحين مواد المستوى ٤: لازم تلقاها.
+  it('lists every remaining level, not only the first two (a student behind in old levels takes higher ones)', () => {
+    const student = {
+      ...demoStudent,
+      transcript: [],
+      currentLevel: { level: 2, courses: ['نجل 1050'] },
+      remainingLevels: [
+        { level: 2, courses: ['نجل 1050'] },
+        { level: 3, courses: ['عال 1241'] },
+        { level: 4, courses: ['نال 1220', 'عال 1242'] },
+        { level: 5, courses: ['عال 1322'] },
+      ],
+    }
+    const levels = currentTermOptions(student).sections.filter((s) => s.kind === 'level')
+    expect(levels.map((s) => s.level)).toEqual([2, 3, 4, 5])
+    expect(levels[2].keys).toEqual(['نال 1220', 'عال 1242'])
+  })
+
+  it('still lists the current level for an older saved record with no remaining levels', () => {
+    const student = { ...demoStudent, transcript: [], remainingLevels: undefined, currentLevel: { level: 4, courses: ['نال 1220'] } }
+    expect(currentTermOptions(student).sections.find((s) => s.kind === 'level')).toEqual({ kind: 'level', level: 4, keys: ['نال 1220'] })
   })
 
   it('lists every open university requirement group, not only the mandatory courses', () => {

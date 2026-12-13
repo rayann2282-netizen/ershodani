@@ -203,12 +203,12 @@ export function currentTermOptions(student) {
     return out
   }
 
-  const levelNow = student.currentLevel.level
-  const next = (student.remainingLevels ?? []).find((l) => l.level > (levelNow ?? 0))
+  // كل المستويات اللي باقي فيها شي، مو بس أول مستوى. «المستوى الحالي» في الكشف = أقل مستوى باقي فيه مادة،
+  // فالطالب اللي عليه مادة قديمة (مثلاً من المستوى ٢) يكون فعليًا يدرس مواد مستوى أعلى.
+  const levels = student.remainingLevels?.length ? student.remainingLevels : [student.currentLevel]
   const sections = [
     { kind: 'late', keys: late },
-    { kind: 'level', level: levelNow, keys: pick(student.currentLevel.courses) },
-    { kind: 'level', level: next?.level ?? null, keys: pick(next?.courses ?? []) },
+    ...levels.map((l) => ({ kind: 'level', level: l.level, keys: pick(l.courses) })),
     { kind: 'university', keys: pick(student.mandatoryUniversity ?? []) },
     // أقسام المتطلبات الجامعية اللي يختار منها (مهارات، قيم…): كل قسم ما كمّله، بخياراته كلها.
     ...openGroups(student.groups ?? []).map((g) => ({ kind: 'group', name: g.name, keys: pick(g.options) })),
