@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { CloseIcon, MenuIcon } from './Icons.jsx'
 import { useStudent } from '../features/courses/StudentContext.jsx'
+import { CONTACT_WHATSAPP_URL } from '../lib/links.js'
 
 // كل صفحات الموقع في مكان واحد. اللي تحتاج ملفاته (needsRecord) ما تطلع لين يرفعها.
 const PAGES = [
@@ -67,6 +68,12 @@ export function MenuButton() {
                 {p.label}
               </Link>
             ))}
+
+            {/* برا الموقع: يفتح الواتس في نافذة جديدة. */}
+            <a href={CONTACT_WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="drawer__link" onClick={close}>
+              <span aria-hidden="true">💬</span>
+              شكوى أو ملاحظة؟ واتساب
+            </a>
 
             {/* كل شي محفوظ في جهازه بس. هنا يمسحه (مثلاً لو الجوال مو له). */}
             {confirmErase ? (
