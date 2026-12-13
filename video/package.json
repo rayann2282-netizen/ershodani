@@ -1,0 +1,19 @@
+{
+  "name": "ershodani-video",
+  "private": true,
+  "version": "0.1.0",
+  "description": "فيديو تعريفي لارشدني (موشن جرافيك، 9:16، 30 ثانية) — Remotion",
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio src/index.js",
+    "render": "remotion render src/index.js Ershodani out/ershodani.mp4",
+    "still": "remotion still src/index.js Ershodani out/frame.png --frame=120"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.548",
+    "@remotion/google-fonts": "4.0.548",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.548"
+  }
+}
