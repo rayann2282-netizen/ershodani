@@ -785,6 +785,11 @@ button {
   align-self: center;
 }
 
+/* «متأكد؟» قبل ما يمسح بياناته: تاخذ عرض القائمة كامل. */
+.drawer__erase {
+  margin-block-start: auto;
+}
+
 /* زر ✕ الصغير لشيل مادة من الخطة. */
 .remove-btn {
   flex-shrink: 0;

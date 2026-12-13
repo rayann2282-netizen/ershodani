@@ -1,6 +1,5 @@
 import { Link } from 'react-router'
 import { LogoLockup } from '../../components/Logo.jsx'
-import { SignOutLink } from '../auth/SignOutLink.jsx'
 import { MenuButton } from '../../components/Menu.jsx'
 import { markWelcomed } from './welcomed.js'
 
@@ -38,7 +37,6 @@ export default function WelcomeScreen() {
 
       <div className="footer">
         <Link to="/upload" className="btn btn--primary" onClick={markWelcomed}>يلا نبدأ</Link>
-        <SignOutLink />
       </div>
     </main>
   )

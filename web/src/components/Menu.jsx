@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { CloseIcon, MenuIcon } from './Icons.jsx'
-import { useAuth } from '../features/auth/AuthContext.jsx'
 import { useStudent } from '../features/courses/StudentContext.jsx'
 
 // كل صفحات الموقع في مكان واحد. اللي تحتاج ملفاته (needsRecord) ما تطلع لين يرفعها.
@@ -17,13 +16,13 @@ const PAGES = [
   { to: '/privacy', label: 'خصوصيتك', icon: '🔒' },
 ]
 
-// زر ☰ في الزاوية، وقائمة تطلع من الجنب. يطلع بس للي داخل حسابه.
+// زر ☰ في الزاوية، وقائمة تطلع من الجنب.
 export function MenuButton() {
-  const { user, signOut, isGuest } = useAuth()
-  const { hasRecord } = useStudent()
+  const { hasRecord, eraseEverything } = useStudent()
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
+  const [confirmErase, setConfirmErase] = useState(false) // «متأكد؟» قبل ما نمسح
 
   // Escape يسكّرها، مثل أي نافذة.
   useEffect(() => {
@@ -33,13 +32,17 @@ export function MenuButton() {
     return () => window.removeEventListener('keydown', onKey)
   }, [open])
 
-  if (!user) return null
   const pages = PAGES.filter((p) => hasRecord || !p.needsRecord)
 
-  async function handleSignOut() {
+  function close() {
     setOpen(false)
-    await signOut()
-    navigate('/login', { replace: true })
+    setConfirmErase(false)
+  }
+
+  function handleErase() {
+    close()
+    eraseEverything()
+    navigate('/welcome', { replace: true })
   }
 
   return (
@@ -49,11 +52,11 @@ export function MenuButton() {
       </button>
 
       {open && (
-        <div className="scrim scrim--side" onClick={() => setOpen(false)}>
+        <div className="scrim scrim--side" onClick={close}>
           <nav className="drawer" aria-label="صفحات الموقع" onClick={(e) => e.stopPropagation()}>
             <div className="drawer__top">
               <span className="title">وين تبي تروح؟</span>
-              <button type="button" className="icon-btn" aria-label="سكّر القائمة" onClick={() => setOpen(false)} autoFocus>
+              <button type="button" className="icon-btn" aria-label="سكّر القائمة" onClick={close} autoFocus>
                 <CloseIcon />
               </button>
             </div>
@@ -65,7 +68,17 @@ export function MenuButton() {
               </Link>
             ))}
 
-            <button type="button" className="link muted drawer__signout" onClick={handleSignOut}>{isGuest ? 'اطلع من وضع الضيف (بتضيع بياناتك)' : 'اطلع من حسابك'}</button>
+            {/* كل شي محفوظ في جهازه بس. هنا يمسحه (مثلاً لو الجوال مو له). */}
+            {confirmErase ? (
+              <div className="card drawer__erase" role="alert">
+                <span className="bold">متأكد؟</span>
+                <span className="caption muted">بتنمسح خطتك وموادك واختياراتك من هالجهاز، وترجع ترفع ملفاتك من جديد.</span>
+                <button type="button" className="btn btn--secondary" onClick={handleErase}>إيه، امسحها</button>
+                <button type="button" className="link muted" onClick={() => setConfirmErase(false)}>لا، خلها</button>
+              </div>
+            ) : (
+              <button type="button" className="link muted drawer__signout" onClick={() => setConfirmErase(true)}>امسح بياناتي من هالجهاز</button>
+            )}
           </nav>
         </div>
       )}

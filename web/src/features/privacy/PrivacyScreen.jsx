@@ -4,36 +4,31 @@ import { LogoTile } from '../../components/Logo.jsx'
 import { MenuButton } from '../../components/Menu.jsx'
 
 // صفحة الخصوصية: وش نقرأ، وش نحفظ، ووش ما نحفظ أبدًا.
-// مفتوحة للكل (بدون دخول)، وقوقل يطلب رابطها عشان ننشر الدخول بقوقل.
-export const SECTIONS = [
+const SECTIONS = [
   {
     title: 'ملفاتك ما تطلع من جوالك',
     body: 'نقرأ كشف المقررات المتبقية والسجل الأكاديمي داخل متصفحك. الملف نفسه ما ينرفع لأي مكان، ولا نحفظه.',
   },
   {
-    title: 'وش نحفظ',
-    body: 'قائمة موادك وتقديراتها، ومستواك، ومعدلك وساعاتك، والمتطلبات اللي اخترتها، وأرقام صفحة المعدل. نحفظها عشان تلقاها لو دخلت من جوال ثاني.',
+    title: 'كل شي محفوظ في جوالك بس',
+    body: 'ما فيه حساب ولا قاعدة بيانات. قائمة موادك وتقديراتها، ومستواك، ومعدلك، واختياراتك تنحفظ في متصفحك على هالجهاز، وما تطلع منه لأي مكان.',
   },
   {
     title: 'وش ما نحفظ أبدًا',
     body: 'ملفات الـ PDF، واسمك الكامل، ورقمك الجامعي، وسنة ميلادك.',
   },
   {
-    title: 'مين يشوف بياناتك',
-    body: 'أنت بس. كل طالب ما يقدر يوصل إلا لبياناته، والحماية داخل قاعدة البيانات نفسها (Supabase). ما نبيع ولا نشارك بياناتك مع أحد.',
-  },
-  {
-    title: 'الدخول بقوقل',
-    body: 'لو دخلت بحساب قوقل، ناخذ منه إيميلك واسم الحساب بس، عشان نعرف إنه أنت. ما نوصل لإيميلاتك ولا ملفاتك في قوقل.',
+    title: 'تبي تمسحها؟',
+    body: 'من القائمة ☰ اضغط «امسح بياناتي من هالجهاز». ولو مسحت بيانات المتصفح أو فتحت من جهاز ثاني، ارفع ملفاتك من جديد وتاخذ دقيقة.',
   },
 ]
 
 export default function PrivacyScreen() {
   const navigate = useNavigate()
-  // يرجع للصفحة اللي جاء منها، ولو فتح الرابط مباشرة يروح للدخول.
+  // يرجع للصفحة اللي جاء منها، ولو فتح الرابط مباشرة يروح للرئيسية.
   // location.key = 'default' يعني أول صفحة فتحها في الموقع (ما فيه صفحة قبلها عندنا).
   const location = useLocation()
-  const goBack = () => (location.key !== 'default' ? navigate(-1) : navigate('/login'))
+  const goBack = () => (location.key !== 'default' ? navigate(-1) : navigate('/home'))
 
   return (
     <main className="screen">
@@ -50,7 +45,7 @@ export default function PrivacyScreen() {
 
       <div className="stack">
         <h1 className="display">خصوصيتك</h1>
-        <p className="muted">باختصار: ملفاتك تبقى في جوالك، ونحفظ موادك بس عشان نرتب خطتك.</p>
+        <p className="muted">باختصار: كل شي يبقى في جوالك، وما يوصلنا منه شي.</p>
       </div>
 
       <div className="stack stack--2 grow">
@@ -64,8 +59,7 @@ export default function PrivacyScreen() {
   )
 }
 
-// البطاقات نفسها: تُستخدم في صفحة الخصوصية، وفي النافذة اللي تطلع من صفحة الدخول.
-export function PrivacySections() {
+function PrivacySections() {
   return SECTIONS.map((s) => (
     <section key={s.title} className="card">
       <h2 className="bold">{s.title}</h2>

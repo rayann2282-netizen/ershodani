@@ -38,18 +38,6 @@ export const UploadIcon = () => (
   </svg>
 )
 
-export const WifiOffIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" strokeWidth="2.2" {...base}>
-    <path d="M2 8.8a15 15 0 0 1 4.2-2.6" />
-    <path d="M22 8.8A15 15 0 0 0 11 5" />
-    <path d="M5 12.6a10 10 0 0 1 3.5-2" />
-    <path d="M19 12.6a10 10 0 0 0-2.4-1.6" />
-    <path d="M8.5 16.4a5 5 0 0 1 7 0" />
-    <path d="M12 20h.01" />
-    <path d="m2 2 20 20" />
-  </svg>
-)
-
 // ثلاث خطوط: زر القائمة.
 export const MenuIcon = () => (
   <svg width="24" height="24" viewBox="0 0 24 24" strokeWidth="2" {...base}>

@@ -1,7 +1,6 @@
 import { Link } from 'react-router'
 import { LogoLockup } from '../../components/Logo.jsx'
 import { useStudent } from '../courses/StudentContext.jsx'
-import { useAuth } from '../auth/AuthContext.jsx'
 
 // صفحة للتجربة بس: روابط لكل حالة. نشيلها قبل النشر.
 const LINKS = [
@@ -9,7 +8,6 @@ const LINKS = [
   ['ارفع · تحميل', '/upload?state=loading'],
   ['ارفع · ما انقرأ', '/upload?state=unreadable'],
   ['ارفع · ناقص ملف', '/upload?state=missing'],
-  ['ارفع · انقطع النت', '/upload?state=offline'],
   ['تأكد من موادك', '/confirm'],
   ['تأكد · أول ترم', '/confirm?state=empty'],
   ['خطتك', '/plan'],
@@ -28,15 +26,12 @@ const LINKS = [
 ]
 
 export default function StatesScreen() {
-  const { resetProgress } = useStudent()
-  const { user, signOut } = useAuth()
+  const { eraseEverything } = useStudent()
   return (
     <main className="screen">
       <header className="header"><LogoLockup /></header>
       <h1 className="title">كل الشاشات والحالات</h1>
-      <p className="caption muted">داخل بـ <bdi dir="ltr">{user?.email}</bdi></p>
-      <button type="button" className="link" onClick={resetProgress}>امسح البيانات المحفوظة في المتصفح</button>
-      <button type="button" className="link" onClick={signOut}>اطلع من حسابك</button>
+      <button type="button" className="link" onClick={eraseEverything}>امسح البيانات المحفوظة في المتصفح</button>
       <nav className="stack" style={{ gap: 0 }}>
         {LINKS.map(([label, to]) => (
           <Link key={to} to={to} className="row">{label}</Link>

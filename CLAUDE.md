@@ -13,7 +13,7 @@ Should/Could, now in scope: choose university requirements to fill the remaining
 
 In scope since 2026-12-08: **«رتّب جدولك»** builds conflict-free schedules from next term's plan courses, using a static sections file (`web/src/data/sections-<term>.json`) that the owner exports once per term from his own signed-in self-service session (see `docs/update-sections.md`). It replaces the link to Tartebah. No live connection to the university, and never a stored university password.
 Out of scope: live seat counts, room details, registering for the student, university portal login/integration, OCR of scanned PDFs, multiple majors or colleges, the very old plans F–H, chat with advisors, any AI feature, real-time features.
-Current phase: **backend, step 3 (reading the PDFs)**. Auth and saving progress in Supabase are done (`web/src/lib/progressStore.js`). The parsers are in `web/src/features/upload/`; tests use invented data, never a real student's file. Image export and deploy come later.
+Current phase: **getting ready to publish**. Since 2026-12-13 there is **no sign-in and no database**: everything is saved on the student's device in `localStorage` (`web/src/lib/progressStore.js`, key `ershodani.progress.v1`). The data stays on that phone and browser; another device or a cleared browser means uploading the files again. The parsers are in `web/src/features/upload/`; tests use invented data, never a real student's file. Image export and deploy come later.
 If I ask for anything out of scope, say so before building it.
 
 ## Design
@@ -33,18 +33,15 @@ If I ask for anything out of scope, say so before building it.
 | Vite + @vitejs/plugin-react | Camp starter, fast dev server | 8.3.8 / 6.3.0 |
 | React Router (declarative mode, import from `react-router`) | Real URLs per screen; phone back button works | 8.5.1 |
 | Plain CSS + `tokens.css` | No extra tool to learn | — |
-| State: `useState` + one Context for the signed-in user | 3 screens don't need a state library | — |
-| Supabase (free plan): Postgres + Auth | Saves each student's progress across devices | supabase-js 2.119.0 |
+| State: `useState` + one Context for the student's progress (`StudentContext`) | A few screens don't need a state library | — |
+| `localStorage` (built into the browser) | Saves each student's progress on their own device. No account, nothing leaves the phone | — |
 | pdfjs-dist (Mozilla) | Reads the two portal PDFs in the browser; the file never leaves the phone. Loaded only on the upload screen | 6.5.438 |
 | html-to-image | Saves the plan as an image (share sheet on phones, download on computers). Loaded only when the button is pressed. Approved 2026-11-25 | 1.11.13 |
 | Vitest | Tests the core calculations, the PDF parsers (with invented data only) and the study-plan data | 5.1.0 |
 | Vercel (Hobby) | Free hosting for `web/` | — |
 
 Notes:
-- Auth = email + password, **"Confirm email" turned OFF** in Supabase. The free default email sender only delivers to project team members, so no auth emails are sent. No "forgot password" in the MVP.
-- Guest sign-in (added 2026-11-26): Supabase anonymous sign-ins are ON. Guests get the `authenticated` role, so the same RLS applies (own rows only). Their data lives only in that browser session; signing out loses it.
-- Google sign-in (added 2026-11-25): Supabase Google provider + a Google Cloud OAuth client in **Testing** mode, so only the emails listed as test users can use it. Publishing it for everyone needs a privacy-policy page and the Branding page filled in. Supabase URL Configuration: Site URL and Redirect URLs point to the Vercel domain.
-- Free Supabase projects pause after ~1 week of no use. Resume from the dashboard.
+- Supabase (sign-in + database) was used until 2026-12-13 and removed so the site can be published without accounts or a server. `supabase/migrations/` stays as history; the Supabase project itself was not deleted.
 - The study plan is a static JS file, not a database table: it is the same for everyone and read-only.
 
 ## Commands
@@ -57,7 +54,7 @@ All run inside `web/`:
 - Test: `npm test` *(to confirm: add `"test": "vitest"` to package.json when Vitest is installed)*
 
 ## Architecture
-Feature-based single-page app; the browser talks directly to Supabase, and Row Level Security protects the data. Core logic (eligible courses, required GPA) is pure functions in each feature, separate from UI, and covered by Vitest.
+Feature-based single-page app with no backend: the student's progress is saved in their own browser (`localStorage`). Core logic (eligible courses, required GPA) is pure functions in each feature, separate from UI, and covered by Vitest.
 
 ## Project structure
 ```
@@ -69,20 +66,18 @@ ershodani/
 ├── plain/                     # starter: plain reference version
 ├── example/                   # starter: example code
 ├── supabase/
-│   └── migrations/            # numbered SQL files: tables, constraints, RLS
+│   └── migrations/            # history only: the database used until 2026-12-13
 └── web/                       # Vite + React app (deployed to Vercel)
     ├── index.html             # lang="ar" dir="rtl"
-    ├── .env.example           # env variable names only
     ├── package.json
     └── src/
         ├── main.jsx           # app entry
         ├── App.jsx            # routes
         ├── tokens.css         # design tokens only
         ├── features/
-        │   ├── auth/          # sign up, sign in, sign out, user context
         │   ├── courses/       # passed-courses checklist, eligible list, eligibility.js + test
         │   └── gpa/           # target GPA form, gpa.js + test
-        ├── lib/               # supabaseClient.js, env.js (env check), shared helpers
+        ├── lib/               # progressStore.js (saving on the device), shared helpers
         └── data/              # IS study plan (courses, hours, prerequisites) + mock student data
 ```
 
@@ -93,7 +88,7 @@ ershodani/
 
 ## Deployment
 Vercel (Hobby plan), root directory `web/`. No self-managed servers.
-Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in Vercel project settings.
+No environment variables are needed.
 
 ## Working rules for AI agents
 - Ask before assuming. For anything that touches more than a couple of files, plan first and wait for my OK.
@@ -105,26 +100,16 @@ Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in Vercel project settings.
 
 ## Secrets
 - All secrets in environment variables. Never commit `.env` or `.env.local`.
-- Keep `web/.env.example` with names only.
-- `web/src/lib/env.js` checks required env variables at startup and shows a clear error if one is missing.
-- Only the Supabase **anon/publishable** key goes in the frontend. Never the `service_role`/secret key, anywhere in `web/`.
-- Keep `.gitignore` thorough (`node_modules`, `dist`, `.env*` except `.env.example`, `.vercel`). Check it before every push.
+- The site needs no keys today. If one is ever added, only public keys go in the frontend; never a secret key anywhere in `web/`.
+- Keep `.gitignore` thorough (`node_modules`, `dist`, `.env*`, `.vercel`). Check it before every push.
 
 ## Data rules
-- Schema lives only in `supabase/migrations/`, changed only by new numbered migration files in git (run them in the Supabase SQL Editor in order). Never edit tables by hand in the dashboard.
-- Row Level Security ON for every table. Policies: a user can only select/insert/update/delete rows where `user_id = auth.uid()`.
-- Tables (approved 2026-11-24, see `supabase/migrations/0001_init.sql`). Every table has `id`, `user_id`, `created_at`, `updated_at`:
-  - `student_courses (course_code, course_name, grade, marked_passed, term)`: one row per course in the student's transcript. Replaces the earlier `passed_courses` because the plan needs the grade (failed, withdrawn, in progress). Unique per `(user_id, course_code)`.
-  - `plans (current_level, level_courses, mandatory_university, requirement_groups, cumulative_gpa, earned_hours, chosen_electives, study_load, removed_courses, current_courses, dropping_courses, report_read_at)`: one row per student, from the remaining-courses report plus their choices. `study_load` and `removed_courses` added 2026-11-30 (`0005_plan_choices.sql`); before that they lived in localStorage. `current_courses` (`0006_current_courses.sql`, 2026-12-08): the courses the student ticked in «وش تدرس هالترم؟»; the plan treats them as in progress (م). Reset to empty on each new upload. `dropping_courses` (`0007_dropping_courses.sql`, 2026-12-08): the current courses the student plans to drop (✕ on the home page); the plan treats them as withdrawn (ع). Also reset on upload.
-  - `gpa_inputs (current_gpa, completed_hours, planned_hours, target_gpa)`: one row per student; `null` means "use the value from my files".
+- Everything is saved on the device in one `localStorage` key, `ershodani.progress.v1`: `markedPassed`, `chosenElectives`, `load`, `removed`, `current` (courses ticked in «وش تدرس هالترم؟», treated as م), `dropping` (treated as ع), `gpaInputs`, and `record` (the course list read from the two files). `cleanProgress` checks the shape on every read and write. A new upload resets `current` and `dropping`.
+- Other small keys start with `ershodani.` (campus, picked sections, welcomed). «امسح بياناتي من هالجهاز» in the menu erases all of them.
+- If a backend is ever added again, schema changes go only through new numbered files in `supabase/migrations/`, with Row Level Security on every table.
 - Never store the PDFs, the full name, the student ID or the birth year. Computed results (late, locked, total hours, required GPA) are never stored.
-- Select only the columns you need. Paginate any list that can grow.
-
-## Auth rules
-- Use Supabase Auth only, never hand-rolled auth.
-- Permissions are enforced by RLS in the database, never only in the UI.
 
 ## Input rules
-- Validate in the form for UX, and enforce with database constraints (e.g. GPA between 0 and 5, hours ≥ 0, course_code must exist in the plan).
+- Validate in the form (e.g. GPA between 0 and 5, hours ≥ 0), and check the saved data's shape when reading it back.
 - Never render user input as raw HTML (no `dangerouslySetInnerHTML`).
-- File uploads: PDF only, the two portal files. Parse in the browser and store only the course list, never the PDF (it holds the name, student ID and birth year). [?] to confirm with the backend.
+- File uploads: PDF only, the two portal files. Parse in the browser and store only the course list, never the PDF (it holds the name, student ID and birth year).

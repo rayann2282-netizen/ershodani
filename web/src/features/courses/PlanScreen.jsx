@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useSearchParams } from 'react-router'
 import { LogoLockup } from '../../components/Logo.jsx'
 import { BackHeader } from '../../components/BackHeader.jsx'
-import { SignOutLink } from '../auth/SignOutLink.jsx'
 import { AlertIcon, CheckIcon, CloseIcon, LockIcon, Spinner } from '../../components/Icons.jsx'
 import { useStudent } from './StudentContext.jsx'
 import { LOADS, buildPlan, locksIfRemoved, reviewPlan } from './plan.js'
@@ -302,7 +301,6 @@ export default function PlanScreen() {
             <Link to="/schedule" className="btn btn--secondary">رتّب جدولك 📅</Link>
           </>
         )}
-        <SignOutLink />
       </div>
 
       {/* «متأكد تشيلها؟» مع المواد اللي بتتقفل عليه بسببها */}

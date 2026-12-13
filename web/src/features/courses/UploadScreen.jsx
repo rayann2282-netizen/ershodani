@@ -2,16 +2,15 @@ import { useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { LogoLockup } from '../../components/Logo.jsx'
 import { BackHeader, Steps } from '../../components/BackHeader.jsx'
-import { AlertIcon, CheckIcon, Spinner, UploadIcon, WifiOffIcon } from '../../components/Icons.jsx'
+import { AlertIcon, CheckIcon, Spinner, UploadIcon } from '../../components/Icons.jsx'
 import { readPortalFiles } from '../upload/readFiles.js'
-import { SignOutLink } from '../auth/SignOutLink.jsx'
 import { MenuButton } from '../../components/Menu.jsx'
 import { hasBeenWelcomed } from '../welcome/welcomed.js'
 import { HOWTO_REPORT_URL, HOWTO_TRANSCRIPT_URL, SELF_SERVICE_URL } from '../../lib/links.js'
 import { useStudent } from './StudentContext.jsx'
 
 // الطالب يختار الملفين مع بعض. نقرأهم في المتصفح (ما يطلعون من الجوال)، ونحفظ قائمة المواد بس.
-// روابط التجربة: ?state=loading | unreadable | missing | offline | other_major
+// روابط التجربة: ?state=loading | unreadable | missing | other_major
 
 function Slot({ number, title, note, status }) {
   const cls = { done: 'slot slot--done', error: 'slot slot--error', missing: 'slot slot--missing', loading: 'slot slot--done' }[status] ?? 'slot'
@@ -71,14 +70,6 @@ function copyFor(status, info = {}) {
         slots: [['idle', 'لطلاب نظم المعلومات'], ['idle', 'لطلاب نظم المعلومات']],
         retry: 'اختر ملفات ثانية',
       }
-    case 'offline':
-      return {
-        eyebrow: 'وقف الحفظ في النص',
-        title: 'انقطع النت',
-        body: 'ملفاتك ما ضاعت، محفوظة في جوالك. أول ما يرجع النت اضغط «جرّب مرة ثانية» ونكمل من مكان ما وقفنا.',
-        slots: [['done', 'قريناه'], ['missing', 'ما انحفظ']],
-        retry: 'جرّب مرة ثانية',
-      }
     default:
       return {
         title: 'ارفع الملفات',
@@ -94,21 +85,13 @@ export default function UploadScreen() {
   const demoState = params.get('state')
   const { applyUpload, hasRecord } = useStudent()
   const input = useRef(null)
-  const lastParsed = useRef(null) // نحتفظ بالقراءة عشان «جرّب مرة ثانية» ما يحتاج يختار من جديد
   const kept = useRef({}) // الملف اللي وصل لو اختار ملف ملف، نستناه لين يجي الثاني
   const [status, setStatus] = useState('idle')
   const [info, setInfo] = useState({})
 
   const shown = demoState ?? status
   const copy = copyFor(shown, info)
-  const isError = ['unreadable', 'missing', 'offline', 'other_major'].includes(shown)
-
-  async function save(parsed) {
-    setStatus('loading')
-    const problem = await applyUpload(parsed)
-    if (problem) setStatus('offline')
-    else navigate('/confirm')
-  }
+  const isError = ['unreadable', 'missing', 'other_major'].includes(shown)
 
   async function handleFiles(event) {
     const files = event.target.files
@@ -125,8 +108,8 @@ export default function UploadScreen() {
         return
       }
       kept.current = {}
-      lastParsed.current = result
-      await save(result)
+      applyUpload(result)
+      navigate('/confirm')
     } catch (error) {
       console.error('[Ershodani] Could not read the files:', error)
       setInfo({ reason: 'broken' })
@@ -136,10 +119,7 @@ export default function UploadScreen() {
     }
   }
 
-  function primaryAction() {
-    if (shown === 'offline' && lastParsed.current) return save(lastParsed.current)
-    input.current?.click()
-  }
+  const primaryAction = () => input.current?.click()
 
   // أول مرة يدخل (ما رفع ملفات قبل، وما شاف الترحيب): نوريه الخطوات أول.
   if (!hasRecord && !demoState && !hasBeenWelcomed()) return <Navigate to="/welcome" replace />
@@ -156,12 +136,12 @@ export default function UploadScreen() {
           <div className="header__end"><MenuButton /></div>
         </header>
       )}
-      <Steps step={1} total={3} percent={{ idle: 33, loading: 50, offline: 42 }[shown] ?? 33} />
+      <Steps step={1} total={3} percent={{ idle: 33, loading: 50 }[shown] ?? 33} />
 
       <div className="stack" role={isError ? 'alert' : undefined} aria-live="polite">
         {copy.eyebrow && (
           <div className="eyebrow warn">
-            {shown === 'offline' ? <WifiOffIcon /> : <AlertIcon />}
+            <AlertIcon />
             {copy.eyebrow}
           </div>
         )}
@@ -207,7 +187,6 @@ export default function UploadScreen() {
         )}
         {/* [?] شاشة الإدخال اليدوي ما انبنت للحين، فنخلي الرابط في صفحات التجربة بس */}
         {demoState === 'idle' && <Link to="/confirm" className="btn btn--secondary">ما عندي الملفات، بحددها بيدي</Link>}
-        <SignOutLink />
       </div>
     </main>
   )
