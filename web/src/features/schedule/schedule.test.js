@@ -102,6 +102,20 @@ describe('buildSchedules', () => {
     expect(buildSchedules({ courses: ['A', 'B'], sections, campus: 'm' }).alwaysClash).toEqual([])
   })
 
+  it('lists the courses whose removal gives schedules', () => {
+    const P1 = sec('P', '1', [[[0], '0800', '0900']])
+    const P2 = sec('P', '2', [[[1], '0800', '0900']])
+    const Q1 = sec('Q', '1', [[[0], '0800', '0900']])
+    const Q2 = sec('Q', '2', [[[1], '0800', '0900']])
+    const R1 = sec('R', '1', [[[0], '0800', '0900']])
+    const R2 = sec('R', '2', [[[1], '0800', '0900']])
+    // ٣ مواد، كل وحدة لها خيارين بنفس الوقتين: أي مادتين يمشون، الثلاث لا. وما فيه زوج «دايمًا يتعارض».
+    const r = buildSchedules({ courses: ['P', 'Q', 'R'], sections: [P1, P2, Q1, Q2, R1, R2], campus: 'm' })
+    expect(r.total).toBe(0)
+    expect(r.alwaysClash).toEqual([])
+    expect(r.dropToFit).toEqual(['P', 'Q', 'R'])
+  })
+
   it('stays fast with many sections', () => {
     const many = []
     for (const c of ['A', 'B', 'C', 'D', 'E', 'F']) for (let i = 0; i < 12; i++) many.push(sec(c, String(i), [[[i % 5], String(800 + i * 100).padStart(4, '0'), String(850 + i * 100).padStart(4, '0')]]))

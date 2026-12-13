@@ -70,7 +70,7 @@ export function scoreSchedule(sections) {
 // الجداول كلها: لكل مادة شعبة وحدة، وما فيه تعارض.
 // يرجّع: الجداول مرتبة (الأقل أيام، بعدها الأقل فراغ، بعدها الأبدأ متأخر)،
 // والمواد اللي ما لها شعب في مقره (missing)، واللي شعبها كلها ما تمشي مع الفلاتر (blocked).
-export function buildSchedules({ courses, sections, campus, filters = {}, limit = 200 }) {
+export function buildSchedules({ courses, sections, campus, filters = {}, limit = 200, _inner = false }) {
   const missing = []
   const blocked = []
   const options = []
@@ -123,7 +123,16 @@ export function buildSchedules({ courses, sections, campus, filters = {}, limit 
     }
   }
 
-  return { schedules, total: found.length, capped: found.length >= MAX_FOUND || steps >= MAX_STEPS, missing, blocked, alwaysClash }
+  // ولو ما فيه مادتين بعينهم (التعارض بين ٣ أو أكثر): أي مادة لو شالها يطلع له جداول؟
+  const dropToFit = []
+  if (found.length === 0 && alwaysClash.length === 0 && blocked.length === 0 && courses.length > 1 && !_inner) {
+    for (const course of courses) {
+      const rest = buildSchedules({ courses: courses.filter((c) => c !== course), sections, campus, filters, limit: 1, _inner: true })
+      if (rest.total > 0) dropToFit.push(course)
+    }
+  }
+
+  return { schedules, total: found.length, capped: found.length >= MAX_FOUND || steps >= MAX_STEPS, missing, blocked, alwaysClash, dropToFit }
 }
 
 // «1325» ← «١:٢٥ م»

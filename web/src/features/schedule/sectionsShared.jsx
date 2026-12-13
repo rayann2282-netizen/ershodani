@@ -6,7 +6,7 @@ import { DAYS, formatTime, meetingsOf } from './schedule.js'
 // أشياء مشتركة بين «رتّب جدولك» و«الشعب المتوفرة».
 
 // الشعب في ملف ثابت (يتحدّث كل ترم، شوف docs/update-sections.md). نحمّله بس لما تنفتح الصفحة.
-const loadSections = () => import('../../data/sections-144810.json').then((m) => m.default)
+const loadSections = () => import('../../data/sections-144820.json').then((m) => m.default)
 
 export function useSections() {
   const [data, setData] = useState(null)

@@ -130,7 +130,9 @@ export default function ScheduleScreen() {
           <div className="alert__body">
             {result.alwaysClash.length > 0
               ? `${result.alwaysClash.map(([a, b]) => `«${courseName(a)}» و«${courseName(b)}»`).join('، ')}: كل شعبهم بنفس الوقت في مقرك. لازم تشيل وحدة منهم من خطتك.`
-              : 'جرّب تشيل فلتر، أو شيل مادة من خطتك.'}
+              : result.dropToFit.length > 0
+                ? `ما فيه جدول يجمع موادك كلها. لو شلت وحدة من هذي من خطتك يطلع لك جداول: ${result.dropToFit.map((c) => `«${courseName(c)}»`).join('، ')}.`
+                : 'جرّب تشيل فلتر، أو شيل مادة من خطتك.'}
           </div>
         </div>
       )}
