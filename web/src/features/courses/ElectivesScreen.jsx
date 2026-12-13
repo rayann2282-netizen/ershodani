@@ -3,8 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { BackHeader } from '../../components/BackHeader.jsx'
 import { CheckIcon } from '../../components/Icons.jsx'
 import { useStudent } from './StudentContext.jsx'
-import { buildPlan, openGroups } from './plan.js'
-import { courseName, UNIVERSITY_COURSE_HOURS } from '../../data/studyPlan.js'
+import { buildPlan, openGroups, unmetPrereqs } from './plan.js'
+import { courseHours, courseName, UNIVERSITY_COURSE_HOURS } from '../../data/studyPlan.js'
 import { ar, courseCode, coursesCount } from '../../lib/format.js'
 
 // الحالات: ?state=full (وصل الحد) | empty (كمّل كل الأقسام)
@@ -22,13 +22,17 @@ export default function ElectivesScreen() {
   const groups = state === 'empty' ? [] : openGroups(student.groups)
   const doneGroups = student.groups.filter((g) => g.passed >= g.required).map((g) => ar(g.name))
   const [picked, setPicked] = useState(state === 'full' ? FULL_PICKS : chosenElectives)
-  const usedHours = picked.length * UNIVERSITY_COURSE_HOURS
-  const atCap = usedHours + UNIVERSITY_COURSE_HOURS > cap
+  // كل مادة بساعاتها: المتطلبات الجامعية ٢، واختياري التخصص ٣.
+  const usedHours = picked.reduce((sum, k) => sum + courseHours(k), 0)
+  const atCap = usedHours + UNIVERSITY_COURSE_HOURS > cap // ما تدخل ولا أصغر مادة
+  const fits = (key) => usedHours + courseHours(key) <= cap
+  // اختياري التخصص له متطلبات سابقة. المقفل يطلع آخر القسم، ومعه وش ناقصه.
+  const missing = (key) => unmetPrereqs(key, student)
 
   function toggle(key, group) {
     if (picked.includes(key)) return setPicked(picked.filter((k) => k !== key))
     const inGroup = picked.filter((k) => group.options.includes(k)).length
-    if (inGroup >= group.remaining || atCap) return // القسم مكتمل أو وصلت الحد
+    if (inGroup >= group.remaining || !fits(key) || missing(key).length) return // القسم مكتمل، أو ما تكفي الساعات، أو مقفلة
     setPicked([...picked, key])
   }
 
@@ -75,13 +79,17 @@ export default function ElectivesScreen() {
                 <span className="bold">{ar(g.name)}</span>
                 <span className="row__end caption">{groupDone ? 'كمّلته' : `باقي ${ar(g.remaining - inGroup)} من ${ar(g.required)}`}</span>
               </div>
-              {g.options.map((key) => {
+              {[...g.options].sort((a, b) => Math.sign(missing(a).length) - Math.sign(missing(b).length)).map((key) => {
                 const on = picked.includes(key)
-                const disabled = !on && (groupDone || atCap)
+                const needs = missing(key)
+                const disabled = !on && (groupDone || !fits(key) || needs.length > 0)
                 return (
                   <button key={key} type="button" className="option" aria-pressed={on} disabled={disabled} onClick={() => toggle(key, g)}>
                     <span className={on ? 'radio radio--on' : 'radio'}>{on && <CheckIcon size={14} width={3.5} />}</span>
-                    <span className={on ? 'semibold' : undefined} style={on ? { color: 'var(--color-text)' } : undefined}>{courseName(key)}</span>
+                    <span className="row__main">
+                      <span className={on ? 'semibold' : undefined} style={on ? { color: 'var(--color-text)' } : undefined}>{courseName(key)}</span>
+                      {needs.length > 0 && <span className="caption muted">تحتاج قبلها {needs.map((k) => `«${courseName(k)}»`).join(' و')}</span>}
+                    </span>
                     <span className="option__end">{courseCode(key)}</span>
                   </button>
                 )

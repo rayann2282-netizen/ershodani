@@ -102,7 +102,7 @@ export function progressAfterUpload({ report, transcript }, previous, readAt = n
       remainingLevels: report.remainingLevels,
       mandatoryUniversity: report.mandatoryUniversity,
       groups: report.groups,
-      summary: { cumulativeGpa: transcript.summary.cumulativeGpa, earnedHours: transcript.summary.earnedHours },
+      summary: { cumulativeGpa: transcript.summary.cumulativeGpa, earnedHours: transcript.summary.earnedHours, gpaHours: transcript.summary.gpaHours ?? null },
       readAt,
     },
   }

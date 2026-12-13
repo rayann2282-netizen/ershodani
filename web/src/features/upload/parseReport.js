@@ -70,8 +70,9 @@ export function summarizeReport(groups) {
 
   const mandatory = groups.find((g) => g.name.includes('متطلب جامعي اجباري'))
 
-  // أقسام المتطلبات اللي يختار منها: مو مستوى، ومو الإجباري، ومو اختياريات التخصص (تبدأ من المستوى ٦).
-  const choiceGroups = groups.filter((g) => !g.level && g !== mandatory && !g.name.includes('نظم معلومات') && g.rule)
+  // الأقسام اللي يختار منها: مو مستوى، ومو الإجباري. منها «نظم معلومات الإختيارية» (٣ من ٢٧)
+  // والمتطلبات الجامعية والمواد الحرة.
+  const choiceGroups = groups.filter((g) => !g.level && g !== mandatory && g.rule)
 
   return {
     currentLevel: nextLevel ? { level: nextLevel.level, courses: notPassed(nextLevel) } : { level: null, courses: [] },

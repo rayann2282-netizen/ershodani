@@ -2,7 +2,7 @@
 // وأشكال الحروف ﻧﺎﻝ). الأسماء والدرجات مخترعة — ما فيه بيانات طالب حقيقي هنا.
 import { describe, it, expect } from 'vitest'
 import { parseTranscript } from './parseTranscript.js'
-import { parseReport, parseRule } from './parseReport.js'
+import { parseReport, parseRule, summarizeReport } from './parseReport.js'
 import { detectKind } from './rows.js'
 import { courseKey } from './normalize.js'
 
@@ -95,7 +95,29 @@ describe('parseTranscript', () => {
   })
 
   it('takes the GPA and hours from the latest cumulative row', () => {
-    expect(result.summary).toEqual({ cumulativeGpa: 3.47, earnedHours: 29, passedCount: 2 })
+    expect(result.summary).toEqual({ cumulativeGpa: 3.47, earnedHours: 29, gpaHours: 29, passedCount: 2 })
+  })
+})
+
+describe('parseTranscript — a transferred student', () => {
+  // مخترع: ٥٣ ساعة مكتسبة، منها ٢٦ معادلة من جامعة ثانية. اللي داخل في المعدل ٢٧ ساعة بس (١٢١٫٥ ÷ ٤٫٥).
+  const pages = [
+    {
+      items: [
+        item('- - ﺍﻟﻔﺼﻞ ﺍﻟﺪﺭﺍﺳﻲ ﺍﻷﻭﻝ ١٤٤٧ ﻫـ - ﺍﻧﺘﻈﺎﻡ - ﻧﻈﻢ ﺍﻟﻤﻌﻠﻮﻣﺎﺕ- -', 610, 473),
+        item('ﻧﺎﻝ١١٣٠', 765, 437), item('ﻫﻨﺪﺳﺔ ﺍﻟﻤﺘﻄﻠﺒﺎﺕ', 650, 437), item('٣', 578, 437), item('١٤', 526, 437), item('ﺃ', 480, 438),
+        item('ﺍﻟﺘﺮﺍﻛﻤﻲ', 758, 338), item('٢٧', 692, 338), item('٥٣', 626, 338), item('١٢١٫٥٠', 538, 339), item('٤٫٥٠', 482, 338),
+        // الجدول اليسار (فاضي): عشان القارئ يقسم الصفحة نصين مثل السجل الحقيقي.
+        item('- - ﺍﻟﻔﺼﻞ ﺍﻟﺪﺭﺍﺳﻲ ﺍﻟﺜﺎﻧﻲ ١٤٤٧ ﻫـ - ﺍﻧﺘﻈﺎﻡ - ﻧﻈﻢ ﺍﻟﻤﻌﻠﻮﻣﺎﺕ- -', 204, 473), item('ﺃ', 77, 473),
+      ],
+    },
+  ]
+  const { summary } = parseTranscript(pages)
+
+  it('keeps all earned hours for progress, and only the GPA hours for the GPA', () => {
+    expect(summary.earnedHours).toBe(53)
+    expect(summary.gpaHours).toBe(27)
+    expect(summary.cumulativeGpa).toBe(4.5)
   })
 })
 
@@ -153,5 +175,22 @@ describe('parseRule', () => {
     expect(parseRule('تجاوز مقررين من المجموعة')).toEqual({ type: 'courses', count: 2 })
     expect(parseRule('تجاوز 3 مقررات من المجموعة')).toEqual({ type: 'courses', count: 3 })
     expect(parseRule('تجاوز 6 ساعات من المجموعة')).toEqual({ type: 'hours', count: 6 })
+  })
+})
+
+describe('summarizeReport — major electives', () => {
+  // مجموعات مخترعة بنفس شكل الكشف: مستوى، و«نظم معلومات الإختيارية» (٣ مقررات) خلّص منها وحدة.
+  const row = (key, status) => ({ key, name: null, hours: 3, status })
+  const result = summarizeReport([
+    { name: 'نظم المعلومات ف6', rule: null, level: 6, courses: [row('نال 1330', 'not_passed')] },
+    { name: 'نظم معلومات الإختيارية', rule: { type: 'courses', count: 3 }, level: null, courses: [row('نال 1470', 'not_passed'), row('نال 1357', 'passed'), row('نال 1388', 'not_passed')] },
+  ])
+
+  it('reads «نظم معلومات الإختيارية» as a group to choose from, with what is left', () => {
+    expect(result.groups).toEqual([{ name: 'نظم معلومات الإختيارية', required: 3, passed: 1, options: ['نال 1470', 'نال 1388'], names: {} }])
+  })
+
+  it('keeps the level groups as levels, not as a group to choose from', () => {
+    expect(result.remainingLevels).toEqual([{ level: 6, courses: ['نال 1330'] }])
   })
 })

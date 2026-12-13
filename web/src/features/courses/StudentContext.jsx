@@ -27,6 +27,8 @@ function studentFromRecord(record, markedPassed) {
     summary: {
       cumulativeGpa: record.summary.cumulativeGpa,
       earnedHours: record.summary.earnedHours,
+      // الساعات اللي داخلة في المعدل. الملفات اللي انرفعت قبل ما نحسبها ما فيها، فناخذ المكتسبة.
+      gpaHours: record.summary.gpaHours ?? record.summary.earnedHours,
       passedCount: transcript.filter((t) => gradeStatus(t.grade) === 'passed').length,
     },
   }

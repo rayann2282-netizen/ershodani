@@ -1,7 +1,7 @@
 // بناء خطة الترم الجاي. دوال "pure": تاخذ بيانات وترجع نتيجة، بدون شاشة ولا إنترنت،
 // عشان نقدر نختبرها لحالها (plan.test.js).
 
-import { COURSES, EQUIVALENTS, MAX_HOURS, UNIVERSITY_COURSE_HOURS, courseHours } from '../../data/studyPlan.js'
+import { COURSES, EQUIVALENTS, MAX_HOURS, MIN_HOURS, courseHours } from '../../data/studyPlan.js'
 
 // رموز التقديرات الرسمية (رموز التقديرات للمقررات).
 const PASSED = ['أ+', 'أ', 'ب+', 'ب', 'ج+', 'ج', 'د+', 'د', 'ند']
@@ -23,6 +23,13 @@ function latestStatusByCourse(transcript) {
   const map = {}
   for (const entry of transcript) map[EQUIVALENTS[entry.course] ?? entry.course] = gradeStatus(entry.grade)
   return map
+}
+
+// المتطلبات السابقة اللي ناقصة عليه لمادة (المادة اللي يدرسها الحين تعتبر مكتملة:
+// القسم يسمح يسجل المادة لو متطلبها مسجل عنده هالترم).
+export function unmetPrereqs(key, student, courses = COURSES) {
+  const status = latestStatusByCourse(student.transcript)
+  return (courses[key]?.prereqs ?? []).filter((p) => status[p] !== 'passed' && status[p] !== 'in-progress')
 }
 
 // هل المادة تقفل مادة إجبارية؟ نستخدمها عشان نقترح وش يتأجل.
@@ -82,8 +89,8 @@ export function buildPlan({ student, chosenElectives = [], deferred = [], course
   // كل مادة متأخرة: وش المواد اللي قفلتها؟
   for (const item of late) item.locks = locked.filter((l) => l.blockedBy.includes(item.key)).map((l) => l.key)
 
-  // ٤. المتطلبات اللي اختارها، وبعدها نشيل المؤجلة.
-  const electives = chosenElectives.map((key) => ({ key, hours: courseHours(key) }))
+  // ٤. المتطلبات اللي اختارها، وبعدها نشيل المؤجلة. (اختياري التخصص اللي انقفل عليه متطلبه ما يدخل.)
+  const electives = chosenElectives.filter((key) => prereqsOf(key).every(isSatisfied)).map((key) => ({ key, hours: courseHours(key) }))
   const keep = (c) => !deferred.includes(c.key)
   const planned = [...late, ...eligible, ...electives].filter(keep)
 
@@ -144,7 +151,8 @@ export function locksIfRemoved(key, student, courses = COURSES) {
   while (queue.length > 0) {
     const current = queue.shift()
     for (const [course, info] of Object.entries(courses)) {
-      if (course === key || locked.includes(course) || status[course] === 'passed' || status[course] === 'in-progress') continue
+      // اختياري التخصص ما نحسبه «يتقفل»: يختار ٣ من ٢٧، فواحد مقفل ما يأخره.
+      if (info.type === 'elective' || course === key || locked.includes(course) || status[course] === 'passed' || status[course] === 'in-progress') continue
       if (info.prereqs.includes(current)) {
         locked.push(course)
         queue.push(course)
@@ -244,9 +252,10 @@ export function progressSummary(student) {
   }
   const groups = openGroups(student.groups ?? [])
   for (const g of groups) {
-    remaining += g.remaining * UNIVERSITY_COURSE_HOURS
+    const each = courseHours(g.options[0]) // ساعات مادة القسم: ٢ للمتطلبات الجامعية، ٣ لاختياري التخصص
+    remaining += g.remaining * each
     const taking = g.options.filter((key) => !keys.has(key) && status[key] === 'in-progress').length
-    inProgress += Math.min(taking, g.remaining) * UNIVERSITY_COURSE_HOURS
+    inProgress += Math.min(taking, g.remaining) * each
   }
   const earned = student.summary?.earnedHours ?? 0
   const total = earned + remaining
@@ -267,7 +276,11 @@ export function dropImpact({ student, current, dropping = [], key, chosenElectiv
   const planBefore = keysOf(buildPlan({ student: before, chosenElectives, deferred, maxHours, courses }))
   const planAfter = keysOf(buildPlan({ student: after, chosenElectives, deferred, maxHours, courses }))
   const chain = locksIfRemoved(key, before, courses)
+  // ساعاته هالترم بعد الحذف (من المواد اللي حددها).
+  const hoursLeft = current.filter((c) => c !== key && !dropping.includes(c)).reduce((sum, c) => sum + courseHours(c), 0)
   return {
+    hoursLeft,
+    underMin: hoursLeft < MIN_HOURS,
     chain,
     direct: chain.filter((c) => courses[c]?.prereqs.includes(key)),
     delays: chain.length > 0,

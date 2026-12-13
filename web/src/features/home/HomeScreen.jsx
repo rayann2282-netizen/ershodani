@@ -5,7 +5,7 @@ import { MenuButton } from '../../components/Menu.jsx'
 import { CloseIcon, LockIcon } from '../../components/Icons.jsx'
 import { useStudent } from '../courses/StudentContext.jsx'
 import { dropImpact, progressSummary } from '../courses/plan.js'
-import { courseHours, courseName } from '../../data/studyPlan.js'
+import { MIN_HOURS, courseHours, courseName } from '../../data/studyPlan.js'
 import { ar, courseCode, coursesCount, hoursShort } from '../../lib/format.js'
 
 // الصفحة الرئيسية: نسبة إنجازه، والمواد اللي يدرسها هالترم (يقدر يجرب «لو حذفتها»)،
@@ -126,6 +126,12 @@ function DropSheet({ courseKey, impact, onCancel, onConfirm }) {
         <h2 className="title">متأكد تحذف «{name}»؟</h2>
 
         <div className="stack stack--2 sheet__scroll">
+          {/* الجامعة ما تسمح بالانسحاب لو بتنزل ساعاته تحت ١٢. نحسبها من المواد اللي حددها. */}
+          {impact.underMin && (
+            <p className="warn semibold">
+              ترا بتصير ساعاتك هالترم {ar(impact.hoursLeft)} ساعة بس. الجامعة ما تسمح بالانسحاب من مادة لو بتنزل تحت {ar(MIN_HOURS)} ساعة.
+            </p>
+          )}
           {impact.delays ? (
             <>
               <p className="warn">

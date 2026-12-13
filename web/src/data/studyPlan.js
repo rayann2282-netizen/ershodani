@@ -3,6 +3,8 @@
 // كل مادة لها مفتاح ثابت مثل «نال 1200» (الرمز + رقم المادة بأرقام إنجليزية).
 
 export const MAX_HOURS = 19
+// أقل عبء في الترم. الجامعة ما تسمح بالانسحاب من مادة لو بينزّل ساعاتك تحتها (رسالة القسم ١٤٤٧).
+export const MIN_HOURS = 12
 
 export const COURSES = {
   // المستوى ١
@@ -46,6 +48,36 @@ export const COURSES = {
   // المستوى ٨
   'نال 1483': { name: 'مشروع التخرج ٢', hours: 4, level: 8, type: 'mandatory', prereqs: ['نال 1480'] },
   'نال 1497': { name: 'التدريب التعاوني', hours: 4, level: 8, type: 'mandatory', prereqs: ['نال 1235', 'نال 1321', 'نال 1330', 'نال 1290'] },
+  // اختياري التخصص: يختار ٣ منها (٩ ساعات). القسم يفتح بعضها كل ترم.
+  // المتطلبات من «جدول المواد المكافئة» اللي نشره القسم (عمود دفعة 1445 وما بعد).
+  // الملف يكتب الفنتك برمزها القديم «نال 1250»، وهي نفسها «نال 1350» في الخطة الحالية.
+  'نال 1372': { name: 'تفاعل الإنسان والآلة', hours: 3, level: null, type: 'elective', prereqs: ['نال 1220'] },
+  'نال 1474': { name: 'تجربة المستخدم', hours: 3, level: null, type: 'elective', prereqs: ['نال 1220'] },
+  'نال 1476': { name: 'تجربة وجودة البرمجيات', hours: 3, level: null, type: 'elective', prereqs: ['نال 1241'] },
+  'نال 1478': { name: 'مواضيع مختارة في تجربة المستخدم', hours: 3, level: null, type: 'elective', prereqs: ['نال 1241'] },
+  'نال 1383': { name: 'أسس تقنية البلوكتشين', hours: 3, level: null, type: 'elective', prereqs: ['نال 1350'] },
+  'نال 1484': { name: 'التمويل الرقمي', hours: 3, level: null, type: 'elective', prereqs: ['نال 1350'] },
+  'نال 1486': { name: 'إتقان تقنية البلوكتشين', hours: 3, level: null, type: 'elective', prereqs: ['نال 1383'] },
+  'نال 1488': { name: 'مواضيع مختارة في التقنية المالية', hours: 3, level: null, type: 'elective', prereqs: ['نال 1350'] },
+  'نال 1362': { name: 'أسس الاستراتيجيات الرقمية', hours: 3, level: null, type: 'elective', prereqs: ['عال 1322'] },
+  'نال 1464': { name: 'أسس التحول الرقمي', hours: 3, level: null, type: 'elective', prereqs: ['عال 1322'] },
+  'نال 1466': { name: 'مقدمة في تجربة المستخدم الرقمية', hours: 3, level: null, type: 'elective', prereqs: ['عال 1322'] },
+  'نال 1467': { name: 'مواضيع مختارة في التحول الرقمي', hours: 3, level: null, type: 'elective', prereqs: ['عال 1322'] },
+  'نال 1352': { name: 'نظم المعلومات الجغرافية', hours: 3, level: null, type: 'elective', prereqs: ['نال 1220'] },
+  'نال 1354': { name: 'نظم المعلومات الصحية', hours: 3, level: null, type: 'elective', prereqs: ['نال 1235'] },
+  'نال 1355': { name: 'إدارة قواعد البيانات', hours: 3, level: null, type: 'elective', prereqs: ['نال 1321', 'نال 1241'] },
+  'نال 1356': { name: 'تنقيب البيانات', hours: 3, level: null, type: 'elective', prereqs: ['نال 1241'] },
+  'نال 1357': { name: 'ذكاء الأعمال', hours: 3, level: null, type: 'elective', prereqs: ['نال 1241'] },
+  'نال 1358': { name: 'أنظمة دعم القرار', hours: 3, level: null, type: 'elective', prereqs: ['احص 1011'] },
+  'نال 1359': { name: 'إدارة المعرفة', hours: 3, level: null, type: 'elective', prereqs: ['نال 1235'] },
+  'نال 1452': { name: 'إدارة التغيير', hours: 3, level: null, type: 'elective', prereqs: ['نال 1241'] },
+  'نال 1454': { name: 'إدارة عمليات الأعمال', hours: 3, level: null, type: 'elective', prereqs: ['نال 1241'] },
+  'نال 1455': { name: 'أمن التجارة الإلكترونية', hours: 3, level: null, type: 'elective', prereqs: ['نال 1241'] },
+  'نال 1456': { name: 'البيانات الضخمة', hours: 3, level: null, type: 'elective', prereqs: ['نال 1241'] },
+  'نال 1470': { name: 'الحوسبة السحابية', hours: 3, level: null, type: 'elective', prereqs: ['نال 1341'] },
+  'نال 1388': { name: 'الأمن السيبراني', hours: 3, level: null, type: 'elective', prereqs: ['نال 1330'] },
+  'نال 1451': { name: 'نظم تخطيط موارد المؤسسات', hours: 3, level: null, type: 'elective', prereqs: ['نال 1235', 'حسب 1250'] },
+  'نال 1457': { name: 'مواضيع مختارة في نظم المعلومات', hours: 3, level: null, type: 'elective', prereqs: ['نال 1235'] },
 }
 
 // المواد المكافئة: رمز قديم (خطة الثلاث فصول) ← المادة في الخطة الحالية.

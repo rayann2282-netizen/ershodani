@@ -14,7 +14,8 @@ export default function GpaScreen() {
   const { student, chosenElectives, gpaInputs, setGpaInputs, maxHours, removed } = useStudent()
   const fromFiles = {
     current: ar(student.summary.cumulativeGpa ?? 0, 2),
-    earned: ar(student.summary.earnedHours),
+    // الساعات اللي داخلة في المعدل (مو كل المكتسبة): الطالب المحوّل عنده ساعات معادلة ما تدخل فيه.
+    earned: ar(student.summary.gpaHours ?? student.summary.earnedHours),
     planned: ar(buildPlan({ student, chosenElectives, maxHours, deferred: removed }).totalHours),
   }
   // نبدأ من المحفوظ، واللي ما انحفظ ناخذه من الملفات.
@@ -92,7 +93,7 @@ export default function GpaScreen() {
       <div className="stack" style={{ gap: 0 }}>
         <div className="section-label" style={{ paddingBlockEnd: 'var(--space-1)' }}>من ملفاتك · تقدر تعدّلها</div>
         <NumberRow id="current" label="معدلك التراكمي الحين" value={form.current} onChange={set('current')} error={errors.current} />
-        <NumberRow id="earned" label="ساعاتك المجتازة" value={form.earned} onChange={set('earned')} error={errors.earned} unit="ساعة" />
+        <NumberRow id="earned" label="ساعاتك اللي داخلة في المعدل" value={form.earned} onChange={set('earned')} error={errors.earned} unit="ساعة" />
         <NumberRow id="planned" label="ساعات خطتك هالترم" value={form.planned} onChange={set('planned')} error={errors.planned} unit="ساعة" />
         {edited && (
           <button type="button" className="link" onClick={() => setForm({ ...fromFiles, target: form.target })}>رجّع أرقام ملفاتك</button>

@@ -10,8 +10,20 @@ describe('studyPlan.js', () => {
     for (const [key, c] of entries) for (const p of c.prereqs) expect(COURSES[p], `${key} needs ${p}`).toBeDefined()
   })
 
-  it('every prerequisite comes from an earlier level', () => {
-    for (const [key, c] of entries) for (const p of c.prereqs) expect(COURSES[p].level, `${p} → ${key}`).toBeLessThan(c.level)
+  it('every prerequisite of a mandatory course comes from an earlier level', () => {
+    for (const [key, c] of entries.filter(([, c]) => c.type === 'mandatory')) for (const p of c.prereqs) expect(COURSES[p].level, `${p} → ${key}`).toBeLessThan(c.level)
+  })
+
+  // اختياري التخصص (من جدول القسم): ٢٧ مادة، كل وحدة ٣ ساعات، ومتطلبها مادة إجبارية أو اختياري ثاني.
+  it('has the 27 major electives, 3 hours each', () => {
+    const electives = entries.filter(([, c]) => c.type === 'elective')
+    expect(electives).toHaveLength(27)
+    for (const [key, c] of electives) {
+      expect(c.hours, key).toBe(3)
+      expect(c.prereqs.length, key).toBeGreaterThan(0)
+    }
+    expect(COURSES['نال 1470'].prereqs).toEqual(['نال 1341']) // الحوسبة السحابية ← البنية التحتية
+    expect(COURSES['نال 1486'].prereqs).toEqual(['نال 1383']) // إتقان البلوكتشين ← أسسها
   })
 
   it('keys look like «نال 1200»', () => {

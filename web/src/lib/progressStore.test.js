@@ -105,6 +105,6 @@ describe('progressAfterUpload — new files replace the old ones', () => {
     const next = progressAfterUpload({ report, transcript }, previous, 'T')
     expect(next.current).toEqual([])
     expect(next.dropping).toEqual([])
-    expect(next.record).toEqual({ transcript: transcript.transcript, currentLevel: report.currentLevel, remainingLevels: [], mandatoryUniversity: ['سلم 1001'], groups: report.groups, summary: { cumulativeGpa: 4.0, earnedHours: 45 }, readAt: 'T' })
+    expect(next.record).toEqual({ transcript: transcript.transcript, currentLevel: report.currentLevel, remainingLevels: [], mandatoryUniversity: ['سلم 1001'], groups: report.groups, summary: { cumulativeGpa: 4.0, earnedHours: 45, gpaHours: null }, readAt: 'T' })
   })
 })

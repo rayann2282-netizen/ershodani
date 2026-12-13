@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildPlan, gradeStatus, openGroups, loadHours, locksIfRemoved, reviewPlan, currentTermOptions, withCurrentCourses, dropImpact, progressSummary } from './plan.js'
+import { buildPlan, gradeStatus, openGroups, loadHours, locksIfRemoved, reviewPlan, currentTermOptions, withCurrentCourses, dropImpact, progressSummary, unmetPrereqs } from './plan.js'
 import { demoStudent, studentForState } from '../../data/mockStudents.js'
 
 describe('gradeStatus', () => {
@@ -333,6 +333,22 @@ describe('dropping a course this term (حذف)', () => {
     expect(r.chain).toEqual([])
   })
 
+  // نال 1220 (٤) + عال 1242 (٤) + نال 1241 (٣) + حسب 1250 (٣) = ١٤ ساعة.
+  it('warns when dropping takes this term under 12 hours, and not when it stays at 12 or more', () => {
+    const load = ['نال 1220', 'عال 1242', 'نال 1241', 'حسب 1250']
+    const under = dropImpact({ student: demoStudent, current: load, key: 'عال 1242' })
+    expect(under.hoursLeft).toBe(10)
+    expect(under.underMin).toBe(true)
+    const ok = dropImpact({ student: demoStudent, current: [...load, 'نال 1290'], key: 'نال 1241' }) // ١٦ − ٣ = ١٣
+    expect(ok.hoursLeft).toBe(13)
+    expect(ok.underMin).toBe(false)
+  })
+
+  it('counts courses already marked to drop when it adds up the hours left', () => {
+    const r = dropImpact({ student: demoStudent, current: ['نال 1220', 'عال 1242', 'نال 1241', 'حسب 1250', 'نال 1290'], dropping: ['حسب 1250'], key: 'نال 1290' })
+    expect(r.hoursLeft).toBe(11)
+  })
+
   it('puts the dropped course first in next term’s plan', () => {
     const student = { ...demoStudent, transcript: withCurrentCourses(demoStudent.transcript, current, ['حسب 1250']) }
     const plan = buildPlan({ student })
@@ -351,5 +367,34 @@ describe('progressSummary', () => {
 
     const taking = progressSummary({ ...demoStudent, transcript: withCurrentCourses(demoStudent.transcript, ['نال 1220']) })
     expect(taking.afterThisTerm).toBeGreaterThan(taking.percent)
+  })
+})
+
+describe('major electives (choose 3 of 27)', () => {
+  const majorGroup = { name: 'نظم معلومات الإختيارية', required: 3, passed: 0, options: ['نال 1357', 'نال 1470'], names: {} }
+  const student = { ...demoStudent, groups: [majorGroup] }
+
+  it('says which prerequisite is missing, and counts a course taken this term as done', () => {
+    expect(unmetPrereqs('نال 1470', { transcript: [] })).toEqual(['نال 1341']) // الحوسبة السحابية ← البنية التحتية
+    expect(unmetPrereqs('نال 1470', { transcript: [{ course: 'نال 1341', grade: 'م' }] })).toEqual([])
+  })
+
+  it('adds a chosen elective at 3 hours, and leaves out one whose prerequisite is missing', () => {
+    const passed = { ...student, transcript: [...student.transcript, { course: 'نال 1241', grade: 'ب' }] }
+    const plan = buildPlan({ student: passed, chosenElectives: ['نال 1357', 'نال 1470'] }) // ذكاء الأعمال متاحة، الحوسبة السحابية لا
+    expect(plan.electives).toEqual([{ key: 'نال 1357', hours: 3 }])
+  })
+
+  it('lists the group in «وش تدرس هالترم؟»', () => {
+    expect(currentTermOptions(student).sections.find((s) => s.kind === 'group')).toEqual({ kind: 'group', name: 'نظم معلومات الإختيارية', keys: ['نال 1357', 'نال 1470'] })
+  })
+
+  it('counts what is left of the group at 3 hours a course in the progress', () => {
+    const without = progressSummary({ ...demoStudent, groups: [] })
+    expect(progressSummary(student).total - without.total).toBe(9)
+  })
+
+  it('does not count an elective as «locked» when the student drops its prerequisite', () => {
+    expect(locksIfRemoved('نال 1341', { transcript: [] })).not.toContain('نال 1470')
   })
 })

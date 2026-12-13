@@ -3,6 +3,9 @@
 //   عنوان الفصل «الفصل الدراسي الثاني 1446 هـ …»
 //   صفوف المواد: رمز المقرر (ملصوق: «نال1200») · الاسم · الوحدات · النقاط · التقدير
 //   صف «التراكمي»: المسجلة · المجتازة · المكتسبة · النقاط · المعدل
+//
+// الساعات اللي داخلة في المعدل = النقاط ÷ المعدل. هي نفس الساعات المكتسبة عند أغلب الطلاب،
+// بس الطالب المحوّل عنده ساعات معادلة من جامعة ثانية: تنحسب من ساعاته، وما تدخل في المعدل.
 
 import { courseKey, splitGluedCode } from './normalize.js'
 import { toRows, rowText } from './rows.js'
@@ -68,6 +71,7 @@ export function parseTranscript(pages) {
     summary: {
       cumulativeGpa: best ? Math.round(best.gpa * 100) / 100 : null,
       earnedHours: best ? best.earned : 0,
+      gpaHours: best && best.gpa > 0 ? Math.round(best.points / best.gpa) : null,
       passedCount: transcript.filter((t) => gradeStatus(t.grade) === 'passed').length,
     },
   }
