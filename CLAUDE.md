@@ -37,6 +37,7 @@ If I ask for anything out of scope, say so before building it.
 | `localStorage` (built into the browser) | Saves each student's progress on their own device. No account, nothing leaves the phone | — |
 | pdfjs-dist (Mozilla) | Reads the two portal PDFs in the browser; the file never leaves the phone. Loaded only on the upload screen | 6.5.438 |
 | html-to-image | Saves the plan as an image (share sheet on phones, download on computers). Loaded only when the button is pressed. Approved 2026-11-25 | 1.11.13 |
+| @vercel/analytics | Counts visits and pages (no cookies, no personal data) so we know how many students use it. Approved 2026-12-13. Turn it on in Vercel → project → Analytics | 2.0.1 |
 | Vitest | Tests the core calculations, the PDF parsers (with invented data only) and the study-plan data | 5.1.0 |
 | Vercel (Hobby) | Free hosting for `web/` | — |
 

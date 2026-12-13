@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+import { Analytics } from '@vercel/analytics/react'
 import { StudentProvider } from './features/courses/StudentContext.jsx'
 import RequireRecord from './features/courses/RequireRecord.jsx'
 import UploadScreen from './features/courses/UploadScreen.jsx'
@@ -45,6 +46,8 @@ export default function App() {
           <Route path="*" element={<Navigate to="/home" replace />} />
         </Routes>
         <Credit />
+        {/* عدّاد زوار Vercel: كم زيارة وأي صفحة بس، بدون ما يعرف مين الطالب ولا يشوف مواده. */}
+        <Analytics />
       </StudentProvider>
     </BrowserRouter>
   )
