@@ -5,12 +5,12 @@ import { useStudent } from '../courses/StudentContext.jsx'
 import { buildPlan } from '../courses/plan.js'
 import { courseHours, courseName } from '../../data/studyPlan.js'
 import { ar, courseCode, coursesCount, hoursCount, seatsCount } from '../../lib/format.js'
-import { DAYS, buildSchedules, clashWith, examClashes, fillSchedule, formatTime, meetingsOf, prayerTimes } from './schedule.js'
+import { DAYS, buildSchedules, clashWith, examClashes, fillSchedule, formatTime, meetingsOf, PRAYER_BREAKS } from './schedule.js'
 import { CampusPicker, SectionRow, formatDate, meetingsText, useCampus, useSections } from './sectionsShared.jsx'
 
 // «رتّب جدولك»: الطالب يشوف مواد خطته فوق، يضغط مادة وتطلع شعبها، ويختار الشعبة اللي تناسبه.
 // الشعب اللي تتعارض مع اختياراته تنطفي. وزر «كمّل لي الباقي» يرتب باقي المواد حول اختياراته.
-// الجدول تحت: خطوط كل نص ساعة، وأوقات الصلاة التقريبية.
+// الجدول تحت: خطوط كل نص ساعة، وبريك الصلاة (الظهر والعصر).
 
 export default function ScheduleScreen() {
   const { student, chosenElectives, removed, maxHours } = useStudent()
@@ -225,18 +225,11 @@ function usePicks(term, campus, sections) {
 
 // ---------- الجدول ----------
 const PX_PER_MIN = 1.6 // ساعة = ٩٦ بكسل: يكفي نكتب اسم المادة والوقت داخل المربع
-const PRAYER_BAND = 25 // دقايق: شريط الصلاة
-const PRAYERS = [
-  ['dhuhr', 'الظهر'],
-  ['asr', 'العصر'],
-  ['maghrib', 'المغرب'],
-]
 
 function Timetable({ sections }) {
   const meetings = sections.flatMap((s) => meetingsOf(s).map((m) => ({ ...m, section: s })))
-  const prayers = useMemo(() => prayerTimes(new Date()), [])
   const from = Math.floor(Math.min(8 * 60, ...meetings.map((m) => m.start)) / 30) * 30
-  const to = Math.ceil(Math.max(prayers.maghrib + PRAYER_BAND, ...meetings.map((m) => m.end)) / 30) * 30
+  const to = Math.ceil(Math.max(16 * 60, ...meetings.map((m) => m.end)) / 30) * 30
   const y = (minutes) => (minutes - from) * PX_PER_MIN
   const slots = Array.from({ length: (to - from) / 30 }, (_, i) => from + i * 30)
 
@@ -257,9 +250,9 @@ function Timetable({ sections }) {
               <div className="tt__head">{name}</div>
               <div className="tt__col" style={{ height: y(to) }}>
                 {slots.map((t) => <div key={t} className={t % 60 === 0 ? 'tt__line tt__line--hour' : 'tt__line'} style={{ insetBlockStart: y(t) }} />)}
-                {PRAYERS.map(([key, label]) => (
-                  <div key={key} className="tt__prayer" style={{ insetBlockStart: y(prayers[key]), height: PRAYER_BAND * PX_PER_MIN }}>
-                    {d === 0 && <span>{label}</span>}
+                {PRAYER_BREAKS.map((p) => (
+                  <div key={p.label} className="tt__prayer" style={{ insetBlockStart: y(p.start), height: (p.end - p.start) * PX_PER_MIN }}>
+                    {d === 0 && <span>{p.label}</span>}
                   </div>
                 ))}
                 {meetings
@@ -276,7 +269,7 @@ function Timetable({ sections }) {
           ))}
         </div>
       </div>
-      <span className="caption muted">أوقات الصلاة تقريبية (الرياض، اليوم). {sections.length === 0 && 'اختر شعبة من فوق وتطلع هنا.'}</span>
+      <span className="caption muted">بريك الظهر ١٢:٠٠–١:٠٠ م، وبريك العصر ٣:١٠–٣:٤٥ م. {sections.length === 0 && 'اختر شعبة من فوق وتطلع هنا.'}</span>
     </section>
   )
 }

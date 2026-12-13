@@ -158,26 +158,9 @@ export function fillSchedule({ picked, courses, sections, campus, filters = {} }
   return { picks: result.schedules[0] ? [...picked, ...result.schedules[0].sections] : null, missing: result.missing, blocked: result.blocked }
 }
 
-// ---------- أوقات الصلاة (تقريبية، الرياض) ----------
-// معادلات الشمس المعروفة (NOAA). العصر بظل المثل (المذهب الجمهوري، وعليه تقويم أم القرى).
-// تقريبية بدقائق، وتتغير خلال الترم، فنكتب «تقريبًا» في الشاشة.
-const RIYADH = { lat: 24.7136, lng: 46.6753, tz: 3 }
-const rad = (d) => (d * Math.PI) / 180
-const deg = (r) => (r * 180) / Math.PI
-
-export function prayerTimes(date, { lat, lng, tz } = RIYADH) {
-  const start = Date.UTC(date.getUTCFullYear(), 0, 0)
-  const day = Math.floor((date.getTime() - start) / 86400000)
-  const g = ((2 * Math.PI) / 365) * (day - 1)
-  const eqTime = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g))
-  const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g)
-  const phi = rad(lat)
-  const noon = 720 - 4 * lng - eqTime + tz * 60
-  const hourAngle = (altitude) => deg(Math.acos((Math.sin(altitude) - Math.sin(phi) * Math.sin(decl)) / (Math.cos(phi) * Math.cos(decl))))
-  const asrAltitude = Math.atan(1 / (1 + Math.tan(Math.abs(phi - decl))))
-  return {
-    dhuhr: Math.round(noon + 1),
-    asr: Math.round(noon + 4 * hourAngle(asrAltitude)),
-    maghrib: Math.round(noon + 4 * hourAngle(rad(-0.833))),
-  }
-}
+// ---------- بريك الصلاة ----------
+// أوقات ثابتة طول الترم في الجامعة: الظهر ١٢:٠٠–١:٠٠، والعصر ٣:١٠–٣:٤٥.
+export const PRAYER_BREAKS = [
+  { label: 'بريك الظهر', start: 12 * 60, end: 13 * 60 },
+  { label: 'بريك العصر', start: 15 * 60 + 10, end: 15 * 60 + 45 },
+]

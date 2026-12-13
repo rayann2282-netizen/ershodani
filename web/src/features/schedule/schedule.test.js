@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { meetingsText } from './sectionsShared.jsx'
-import { buildSchedules, clashWith, examClashes, fillSchedule, formatTime, prayerTimes, meetingsOf, passesFilters, scoreSchedule, sectionsConflict, toMinutes } from './schedule.js'
+import { buildSchedules, clashWith, examClashes, fillSchedule, formatTime, PRAYER_BREAKS, meetingsOf, passesFilters, scoreSchedule, sectionsConflict, toMinutes } from './schedule.js'
 
 // شعب مخترعة بنفس شكل الملف. الأيام: ٠ الأحد … ٤ الخميس.
 const sec = (c, s, m, extra = {}) => ({ c, crn: `${c}-${s}`, s, g: 'm', seats: 5, max: 30, t: null, m, ...extra })
@@ -169,12 +169,11 @@ describe('picking sections by hand', () => {
   })
 })
 
-describe('prayerTimes (Riyadh, approximate)', () => {
-  it('is close to published Riyadh times in January', () => {
-    const t = prayerTimes(new Date(Date.UTC(2027, 0, 10)))
-    // جدول منشور للرياض في يناير: الظهر ١٢:٠١، العصر ٣:٠٢، المغرب ٥:٢٣ (يتغير دقايق خلال الشهر)
-    expect(Math.abs(t.dhuhr - (12 * 60 + 1))).toBeLessThanOrEqual(5)
-    expect(Math.abs(t.asr - (15 * 60 + 2))).toBeLessThanOrEqual(5)
-    expect(Math.abs(t.maghrib - (17 * 60 + 23))).toBeLessThanOrEqual(5)
+describe('prayer breaks', () => {
+  it('are the fixed university breaks: Dhuhr 12:00–1:00, Asr 3:10–3:45', () => {
+    expect(PRAYER_BREAKS.map((p) => [formatTime(p.start), formatTime(p.end)])).toEqual([
+      ['١٢:٠٠ م', '١:٠٠ م'],
+      ['٣:١٠ م', '٣:٤٥ م'],
+    ])
   })
 })
