@@ -1,18 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router'
 import { BackHeader } from '../../components/BackHeader.jsx'
 import { AlertIcon, Spinner } from '../../components/Icons.jsx'
 import { useStudent } from '../courses/StudentContext.jsx'
 import { buildPlan } from '../courses/plan.js'
-import { courseName } from '../../data/studyPlan.js'
-import { ar, courseCode, coursesCount } from '../../lib/format.js'
-import { DAYS, buildSchedules, examClashes, formatTime, meetingsOf } from './schedule.js'
-import { CampusPicker, SectionRow, formatDate, useCampus, useSections } from './sectionsShared.jsx'
+import { courseHours, courseName } from '../../data/studyPlan.js'
+import { ar, courseCode, coursesCount, hoursCount, seatsCount } from '../../lib/format.js'
+import { DAYS, buildSchedules, clashWith, examClashes, fillSchedule, formatTime, meetingsOf, prayerTimes } from './schedule.js'
+import { CampusPicker, SectionRow, formatDate, meetingsText, useCampus, useSections } from './sectionsShared.jsx'
 
-// «رتّب جدولك»: ناخذ مواد خطة الترم الجاي، ونرتب منها كل الجداول اللي ما فيها تعارض.
-const EARLIEST = [null, 8 * 60, 9 * 60, 10 * 60]
-const LATEST = [null, 12 * 60, 14 * 60, 16 * 60]
-const HOUR_PX = 44 // نفس --schedule-hour في tokens.css
+// «رتّب جدولك»: الطالب يشوف مواد خطته فوق، يضغط مادة وتطلع شعبها، ويختار الشعبة اللي تناسبه.
+// الشعب اللي تتعارض مع اختياراته تنطفي. وزر «كمّل لي الباقي» يرتب باقي المواد حول اختياراته.
+// الجدول تحت: خطوط كل نص ساعة، وأوقات الصلاة التقريبية.
 
 export default function ScheduleScreen() {
   const { student, chosenElectives, removed, maxHours } = useStudent()
@@ -21,23 +19,14 @@ export default function ScheduleScreen() {
 
   const { data, loadError } = useSections()
   const [campus, setCampus] = useCampus()
-
-  const [daysOff, setDaysOff] = useState([])
-  const [earliest, setEarliest] = useState(null)
-  const [latest, setLatest] = useState(null)
+  const [picks, setPicks] = usePicks(data?.term, campus, data?.sections)
+  const [active, setActive] = useState(null)
   const [openOnly, setOpenOnly] = useState(false)
-  const [index, setIndex] = useState(0)
+  const [fillFailed, setFillFailed] = useState(null) // ليش ما قدرنا نكمّل (نص)، أو null
 
-  const courseKey = courses.join()
-  const result = useMemo(
-    () => (data && campus ? buildSchedules({ courses, sections: data.sections, campus, filters: { daysOff, earliest, latest, openOnly } }) : null),
-    // courses تتغير بس لما تتغير الخطة (courseKey)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data, campus, courseKey, daysOff, earliest, latest, openOnly],
-  )
-  useEffect(() => setIndex(0), [result])
-
-  const toggleDay = (d) => setDaysOff(daysOff.includes(d) ? daysOff.filter((x) => x !== d) : [...daysOff, d])
+  useEffect(() => {
+    if (!active && courses.length) setActive(courses.find((c) => !picks.some((p) => p.c === c)) ?? courses[0])
+  }, [active, courses, picks])
 
   if (loadError) {
     return (
@@ -59,7 +48,6 @@ export default function ScheduleScreen() {
       </Shell>
     )
   }
-
   if (!campus) {
     return (
       <Shell>
@@ -68,105 +56,135 @@ export default function ScheduleScreen() {
     )
   }
 
-  const current = result.schedules[index]
-  const clashes = current ? examClashes(current.sections) : []
+  const pick = (section) => {
+    setFillFailed(null)
+    setPicks([...picks.filter((p) => p.c !== section.c), section])
+    // نروح للمادة الجاية اللي ما اخترنا لها
+    const next = courses.find((c) => c !== section.c && !picks.some((p) => p.c === c))
+    if (next) setActive(next)
+  }
+  const unpick = (course) => setPicks(picks.filter((p) => p.c !== course))
+  const fillRest = () => {
+    const result = fillSchedule({ picked: picks, courses, sections: data.sections, campus, filters: { openOnly } })
+    if (result.picks) {
+      setPicks(result.picks)
+      setFillFailed(null)
+      return
+    }
+    // ليش؟ نجرب بدون اختياراته: لو حتى كذا ما فيه جدول، المشكلة في المواد نفسها مو في اختياره.
+    const all = buildSchedules({ courses, sections: data.sections, campus, filters: { openOnly }, limit: 1 })
+    const names = (keys) => keys.map((c) => `«${courseName(c)}»`).join('، ')
+    if (all.total > 0) setFillFailed('الشعب اللي اخترتها تسكّر على باقي المواد. جرّب تغيّر شعبة وحدة منها.')
+    else if (all.alwaysClash.length) setFillFailed(`${all.alwaysClash.map(([a, b]) => `«${courseName(a)}» و«${courseName(b)}»`).join('، ')}: كل شعبهم بنفس الوقت في مقرك. لازم تشيل وحدة منهم من خطتك.`)
+    else if (all.dropToFit.length) setFillFailed(`موادك كلها ما تجتمع في جدول واحد. لو شلت وحدة من هذي من خطتك يطلع لك جدول: ${names(all.dropToFit)}.`)
+    else setFillFailed('ما لقينا جدول يجمع موادك كلها في مقرك.')
+  }
+
+  const sectionsOf = (course) => data.sections.filter((s) => s.c === course && s.g === campus && (!openOnly || s.seats > 0))
+  const pickedOf = (course) => picks.find((p) => p.c === course)
+  const left = courses.filter((c) => !pickedOf(c))
+  const hours = picks.reduce((sum, p) => sum + courseHours(p.c), 0)
+  const clashes = examClashes(picks)
+  const lastEnd = Math.max(0, ...picks.flatMap(meetingsOf).filter((m) => !m.online).map((m) => m.end))
 
   return (
     <Shell>
       <div className="stack" style={{ gap: 0 }}>
-        <div className="muted" style={{ fontWeight: 500 }}>{coursesCount(courses.length)} من خطتك · {data.campuses[campus]}</div>
-        <div className="hero-number">
-          <span className="display">{ar(result.total)}{result.capped ? '+' : ''}</span>
-          <span className="title title--light muted">جدول بدون تعارض</span>
-        </div>
+        <h1 className="title">اختر شعبك</h1>
+        <span className="caption muted">{data.campuses[campus]} · {ar(data.termName)}</span>
         <button type="button" className="link caption muted" onClick={() => setCampus(null)}>غيّر المقر</button>
       </div>
 
-      <section className="card" aria-label="فلاتر الجدول" data-no-capture>
-        <span className="bold">أيام الأوف</span>
-        <div className="day-toggles" role="group" aria-label="أيام الأوف">
-          {DAYS.map((name, d) => (
-            <button key={name} type="button" className="day-toggle" aria-pressed={daysOff.includes(d)} onClick={() => toggleDay(d)}>
-              {name}
+      {/* المواد: زر لكل مادة، وعليه ✓ لو اخترت شعبتها */}
+      <div className="course-tabs" role="tablist" aria-label="مواد خطتك">
+        {courses.map((c) => {
+          const p = pickedOf(c)
+          return (
+            <button key={c} type="button" role="tab" aria-selected={active === c} className={p ? 'course-tab course-tab--done' : 'course-tab'} onClick={() => setActive(c)}>
+              <span className="semibold">{courseCode(c)}</span>
+              <span className="caption">{p ? `✓ شعبة ${ar(p.s)}` : 'ما اخترت'}</span>
             </button>
-          ))}
-        </div>
-        <div className="filter-row">
-          <label className="filter">
-            <span className="caption muted">أبدأ من</span>
-            <select value={earliest ?? ''} onChange={(e) => setEarliest(e.target.value === '' ? null : Number(e.target.value))}>
-              {EARLIEST.map((m) => <option key={m ?? 'any'} value={m ?? ''}>{m === null ? 'أي وقت' : formatTime(m)}</option>)}
-            </select>
-          </label>
-          <label className="filter">
-            <span className="caption muted">أخلص قبل</span>
-            <select value={latest ?? ''} onChange={(e) => setLatest(e.target.value === '' ? null : Number(e.target.value))}>
-              {LATEST.map((m) => <option key={m ?? 'any'} value={m ?? ''}>{m === null ? 'أي وقت' : formatTime(m)}</option>)}
-            </select>
-          </label>
-        </div>
-        <label className="consent">
-          <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} />
-          <span>بس الشعب اللي فيها مقاعد</span>
-        </label>
-        <span className="caption muted">المحاضرات عن بعد ما تدخل في الأيام والأوقات.</span>
-      </section>
+          )
+        })}
+      </div>
 
-      {result.missing.length > 0 && (
-        <div role="status" className="alert">
-          <div className="alert__title"><span className="warn"><AlertIcon size={18} /></span>ما لها شعب في مقرك هالترم</div>
-          <div className="alert__body">{result.missing.map((c) => `«${courseName(c)}»`).join('، ')}. رتبنا لك الباقي.</div>
-        </div>
-      )}
-      {result.blocked.length > 0 && (
-        <div role="alert" className="alert">
-          <div className="alert__title"><span className="warn"><AlertIcon size={18} /></span>الفلاتر قفلت مواد</div>
-          <div className="alert__body">ما فيه شعبة تمشي مع فلاترك لـ {result.blocked.map((c) => `«${courseName(c)}»`).join('، ')}. خفف الفلاتر.</div>
-        </div>
-      )}
-      {result.blocked.length === 0 && result.total === 0 && (
-        <div role="alert" className="alert">
-          <div className="alert__title"><span className="warn"><AlertIcon size={18} /></span>ما لقينا جدول بدون تعارض</div>
-          <div className="alert__body">
-            {result.alwaysClash.length > 0
-              ? `${result.alwaysClash.map(([a, b]) => `«${courseName(a)}» و«${courseName(b)}»`).join('، ')}: كل شعبهم بنفس الوقت في مقرك. لازم تشيل وحدة منهم من خطتك.`
-              : result.dropToFit.length > 0
-                ? `ما فيه جدول يجمع موادك كلها. لو شلت وحدة من هذي من خطتك يطلع لك جداول: ${result.dropToFit.map((c) => `«${courseName(c)}»`).join('، ')}.`
-                : 'جرّب تشيل فلتر، أو شيل مادة من خطتك.'}
+      {active && (
+        <section className="card card--flush" aria-label={`شعب ${courseName(active)}`}>
+          <div className="card__head">
+            <span className="bold">{courseName(active)}</span>
+            <span className="row__end caption muted">{hoursCount(courseHours(active))}</span>
           </div>
+          <label className="consent" style={{ paddingInline: 'var(--space-2)' }}>
+            <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} />
+            <span>بس الشعب اللي فيها مقاعد</span>
+          </label>
+          {sectionsOf(active).length === 0 && <p className="caption muted" style={{ padding: '0 var(--space-2) var(--space-2)' }}>ما لها شعب في مقرك هالترم{openOnly ? ' فيها مقاعد' : ''}.</p>}
+          {sectionsOf(active).map((s) => {
+            const isPicked = pickedOf(active)?.crn === s.crn
+            const clash = clashWith(s, picks)
+            const ends = Math.max(0, ...meetingsOf(s).filter((m) => !m.online).map((m) => m.end))
+            return (
+              <div key={s.crn} className={isPicked ? 'pick-row pick-row--on' : clash ? 'pick-row pick-row--off' : 'pick-row'}>
+                <span className="row__main">
+                  <span className="semibold">شعبة {ar(s.s)}{s.t ? <span className="caption muted"> · {s.t}</span> : null}</span>
+                  <span className="caption">{s.m.length ? meetingsText(s) : 'وقتها ما تحدد للحين'}</span>
+                  <span className="caption muted">
+                    {[s.seats > 0 ? seatsCount(s.seats) : 'مليانة', ends ? `تخلص ${formatTime(ends)}` : null].filter(Boolean).join(' · ')}
+                  </span>
+                  {clash && <span className="caption warn">تتعارض مع «{courseName(clash)}»</span>}
+                </span>
+                {isPicked ? (
+                  <button type="button" className="pick-btn pick-btn--on" onClick={() => unpick(active)}>مختارة ✓</button>
+                ) : (
+                  <button type="button" className="pick-btn" disabled={Boolean(clash)} onClick={() => pick(s)}>اختارها</button>
+                )}
+              </div>
+            )
+          })}
+        </section>
+      )}
+
+      <div className="stack">
+        {left.length > 0 && (
+          <button type="button" className="btn btn--primary" onClick={fillRest}>
+            ✨ {picks.length ? 'كمّل لي الباقي' : 'رتّب لي جدول'} ({coursesCount(left.length)})
+          </button>
+        )}
+        {fillFailed && (
+          <div role="alert" className="alert">
+            <div className="alert__title"><span className="warn"><AlertIcon size={18} /></span>ما قدرنا نرتب جدول</div>
+            <div className="alert__body">{fillFailed}</div>
+          </div>
+        )}
+        {picks.length > 0 && (
+          <button type="button" className="btn btn--text" onClick={() => setPicks([])}>امسح اختياراتي</button>
+        )}
+      </div>
+
+      {/* ملخص الجدول */}
+      <div className="tt-summary" role="status">
+        <span>{ar(picks.length)} من {coursesCount(courses.length)}</span>
+        <span>{hoursCount(hours)}</span>
+        {lastEnd > 0 && <span>آخر محاضرة تخلص {formatTime(lastEnd)}</span>}
+      </div>
+
+      <Timetable sections={picks} />
+
+      {clashes.length > 0 && (
+        <div role="alert" className="alert">
+          <div className="alert__title"><span className="warn"><AlertIcon size={18} /></span>تعارض في الاختبارات النهائية</div>
+          <div className="alert__body">{clashes.map(([a, b]) => `«${courseName(a)}» و«${courseName(b)}»`).join('، ')} بنفس الوقت. غيّر شعبة وحدة منهم.</div>
         </div>
       )}
 
-      {current && (
-        <>
-          <div className="pager">
-            <button type="button" className="icon-btn" aria-label="الجدول اللي قبل" disabled={index === 0} onClick={() => setIndex(index - 1)}>›</button>
-            <span className="row__main" style={{ alignItems: 'center' }}>
-              <span className="bold">جدول {ar(index + 1)} من {ar(result.schedules.length)}</span>
-              <span className="caption muted">
-                {ar(current.days.length)} أيام دوام{current.gaps > 0 ? ` · فراغ ${ar(Math.round(current.gaps / 6) / 10)} ساعة` : ' · بدون فراغات'}
-              </span>
-            </span>
-            <button type="button" className="icon-btn" aria-label="الجدول اللي بعد" disabled={index >= result.schedules.length - 1} onClick={() => setIndex(index + 1)}>‹</button>
-          </div>
-
-          <WeekGrid sections={current.sections} />
-
-          {clashes.length > 0 && (
-            <div role="alert" className="alert">
-              <div className="alert__title"><span className="warn"><AlertIcon size={18} /></span>تعارض في الاختبارات النهائية</div>
-              <div className="alert__body">{clashes.map(([a, b]) => `«${courseName(a)}» و«${courseName(b)}»`).join('، ')} بنفس الوقت. شوف جدول ثاني.</div>
-            </div>
-          )}
-
-          <section className="card card--flush" aria-label="شعب هالجدول">
-            <div className="card__head"><span className="bold">الشعب</span><span className="row__end caption muted">انسخ الرقم وسجّل فيه</span></div>
-            {current.sections.map((s) => <SectionRow key={s.crn} section={s} />)}
-          </section>
-
-          <p className="caption muted">المقاعد آخر تحديث: {formatDate(data.updatedAt)}. تأكد منها في الخدمات الذاتية وقت التسجيل.</p>
-        </>
+      {picks.length > 0 && (
+        <section className="card card--flush" aria-label="شعبك">
+          <div className="card__head"><span className="bold">شعبك</span><span className="row__end caption muted">انسخ الرقم وسجّل فيه</span></div>
+          {picks.map((s) => <SectionRow key={s.crn} section={s} />)}
+        </section>
       )}
+
+      <p className="caption muted">المقاعد آخر تحديث: {formatDate(data.updatedAt)}. تأكد منها في الخدمات الذاتية وقت التسجيل.</p>
     </Shell>
   )
 }
@@ -174,49 +192,91 @@ export default function ScheduleScreen() {
 function Shell({ children }) {
   return (
     <main className="screen" style={{ gap: 'var(--space-2)' }}>
-      <BackHeader to="/plan" label="رجوع لخطتك"><span className="muted">رتّب جدولك</span></BackHeader>
+      <BackHeader to="/home" label="رجوع للرئيسية"><span className="muted">رتّب جدولك</span></BackHeader>
       {children}
     </main>
   )
 }
 
-// جدول الأسبوع: عمود لكل يوم، والمحاضرة الحضورية مربع بطولها. عن بعد تطلع تحت.
-function WeekGrid({ sections }) {
-  const all = sections.flatMap((s) => meetingsOf(s).map((m) => ({ ...m, course: s.c })))
-  const inPerson = all.filter((m) => !m.online)
-  const online = all.filter((m) => m.online)
-  const from = Math.floor(Math.min(...inPerson.map((m) => m.start), 8 * 60) / 60) * 60
-  const to = Math.ceil(Math.max(...inPerson.map((m) => m.end), 12 * 60) / 60) * 60
-  const px = (minutes) => ((minutes - from) / 60) * HOUR_PX
+// اختياراته تنحفظ في المتصفح (لكل ترم ومقر)، عشان لو طلع ورجع يلقاها.
+function usePicks(term, campus, sections) {
+  const key = term && campus ? `ershodani.picks.${term}.${campus}` : null
+  const [crns, setCrns] = useState([])
+  useEffect(() => {
+    if (!key) return
+    try {
+      setCrns(JSON.parse(localStorage.getItem(key) ?? '[]'))
+    } catch {
+      setCrns([])
+    }
+  }, [key])
+  const picks = useMemo(() => crns.map((crn) => sections?.find((s) => s.crn === crn)).filter(Boolean), [crns, sections])
+  const setPicks = (list) => {
+    const next = list.map((s) => s.crn)
+    setCrns(next)
+    try {
+      if (key) localStorage.setItem(key, JSON.stringify(next))
+    } catch {
+      // المتصفح ما سمح: تبقى لين يسكّر الصفحة
+    }
+  }
+  return [picks, setPicks]
+}
+
+// ---------- الجدول ----------
+const PX_PER_MIN = 1.6 // ساعة = ٩٦ بكسل: يكفي نكتب اسم المادة والوقت داخل المربع
+const PRAYER_BAND = 25 // دقايق: شريط الصلاة
+const PRAYERS = [
+  ['dhuhr', 'الظهر'],
+  ['asr', 'العصر'],
+  ['maghrib', 'المغرب'],
+]
+
+function Timetable({ sections }) {
+  const meetings = sections.flatMap((s) => meetingsOf(s).map((m) => ({ ...m, section: s })))
+  const prayers = useMemo(() => prayerTimes(new Date()), [])
+  const from = Math.floor(Math.min(8 * 60, ...meetings.map((m) => m.start)) / 30) * 30
+  const to = Math.ceil(Math.max(prayers.maghrib + PRAYER_BAND, ...meetings.map((m) => m.end)) / 30) * 30
+  const y = (minutes) => (minutes - from) * PX_PER_MIN
+  const slots = Array.from({ length: (to - from) / 30 }, (_, i) => from + i * 30)
 
   return (
     <section aria-label="جدول الأسبوع" className="stack">
-      <div className="week">
-        <div className="week__times" style={{ height: px(to) }}>
-          {Array.from({ length: (to - from) / 60 + 1 }, (_, i) => from + i * 60).map((t) => (
-            <span key={t} className="week__time" style={{ insetBlockStart: px(t) }}>{ar(((t / 60 + 11) % 12) + 1)}</span>
-          ))}
-        </div>
-        {DAYS.map((name, d) => (
-          <div key={name} className="week__day">
-            <div className="week__head">{name}</div>
-            <div className="week__col" style={{ height: px(to) }}>
-              {inPerson
-                .filter((m) => m.day === d)
-                .map((m) => (
-                  <div key={`${m.course}-${m.start}`} className="week__block" style={{ insetBlockStart: px(m.start), height: Math.max(px(m.end) - px(m.start), 18) }} title={`${courseName(m.course)} · ${formatTime(m.start)}–${formatTime(m.end)}`}>
-                    {courseCode(m.course)}
-                  </div>
-                ))}
+      <div className="tt-scroll">
+        <div className="tt">
+          <div className="tt__times">
+            <div className="tt__head" />
+            <div className="tt__col" style={{ height: y(to) }}>
+              {slots.map((t) => (
+                <span key={t} className="tt__time" style={{ insetBlockStart: y(t) }}>{formatTime(t)}</span>
+              ))}
             </div>
           </div>
-        ))}
-      </div>
-      {online.length > 0 && (
-        <div className="caption muted">
-          عن بعد: {online.map((m) => `${courseName(m.course)} (${DAYS[m.day]} ${formatTime(m.start)})`).join('، ')}
+          {DAYS.map((name, d) => (
+            <div key={name} className="tt__day">
+              <div className="tt__head">{name}</div>
+              <div className="tt__col" style={{ height: y(to) }}>
+                {slots.map((t) => <div key={t} className={t % 60 === 0 ? 'tt__line tt__line--hour' : 'tt__line'} style={{ insetBlockStart: y(t) }} />)}
+                {PRAYERS.map(([key, label]) => (
+                  <div key={key} className="tt__prayer" style={{ insetBlockStart: y(prayers[key]), height: PRAYER_BAND * PX_PER_MIN }}>
+                    {d === 0 && <span>{label}</span>}
+                  </div>
+                ))}
+                {meetings
+                  .filter((m) => m.day === d)
+                  .map((m) => (
+                    <div key={`${m.section.crn}-${m.start}`} className={m.online ? 'tt__block tt__block--online' : 'tt__block'} style={{ insetBlockStart: y(m.start), height: Math.max(y(m.end) - y(m.start), 44) }}>
+                      <span className="tt__name">{courseCode(m.section.c)} · {courseName(m.section.c)}</span>
+                      <span>شعبة {ar(m.section.s)}{m.online ? ' · عن بعد' : ''}</span>
+                      <span>{formatTime(m.start)}–{formatTime(m.end)}</span>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          ))}
         </div>
-      )}
+      </div>
+      <span className="caption muted">أوقات الصلاة تقريبية (الرياض، اليوم). {sections.length === 0 && 'اختر شعبة من فوق وتطلع هنا.'}</span>
     </section>
   )
 }

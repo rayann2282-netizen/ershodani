@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { meetingsText } from './sectionsShared.jsx'
-import { buildSchedules, examClashes, formatTime, meetingsOf, passesFilters, scoreSchedule, sectionsConflict, toMinutes } from './schedule.js'
+import { buildSchedules, clashWith, examClashes, fillSchedule, formatTime, prayerTimes, meetingsOf, passesFilters, scoreSchedule, sectionsConflict, toMinutes } from './schedule.js'
 
 // شعب مخترعة بنفس شكل الملف. الأيام: ٠ الأحد … ٤ الخميس.
 const sec = (c, s, m, extra = {}) => ({ c, crn: `${c}-${s}`, s, g: 'm', seats: 5, max: 30, t: null, m, ...extra })
@@ -145,5 +145,36 @@ describe('meetingsText', () => {
   it('joins back-to-back periods and days with the same time', () => {
     const s = sec('A', '1', [[[2, 4], '0825', '0915', 0], [[2, 4], '0920', '1010', 0], [[0], '0920', '1010', 0]])
     expect(meetingsText(s)).toBe('الأحد ٩:٢٠ ص–١٠:١٠ ص · الثلاثاء والخميس ٨:٢٥ ص–١٠:١٠ ص')
+  })
+})
+
+describe('picking sections by hand', () => {
+  it('says which picked course a section clashes with', () => {
+    expect(clashWith(B1, [A1])).toBe('A')
+    expect(clashWith(B2, [A1])).toBeNull()
+    expect(clashWith(A2, [A1])).toBeNull() // نفس المادة: بدّل شعبة، مو تعارض
+  })
+
+  it('fills the other courses around the sections the student picked', () => {
+    const { picks } = fillSchedule({ picked: [A2], courses: ['A', 'B'], sections: [A1, A2, B1, B2], campus: 'm' })
+    expect(picks).toHaveLength(2)
+    expect(picks.find((s) => s.c === 'A').s).toBe('2') // اختياره يبقى
+    expect(picks.some((s) => s.c === 'B')).toBe(true)
+    expect(picks.some((p, i) => picks.some((q, j) => i < j && sectionsConflict(p, q)))).toBe(false)
+  })
+
+  it('returns null when nothing fits around the picks', () => {
+    const onlyClash = sec('B', '9', [[[1], '1000', '1115']]) // يتعارض مع A2
+    expect(fillSchedule({ picked: [A2], courses: ['A', 'B'], sections: [A2, onlyClash], campus: 'm' }).picks).toBeNull()
+  })
+})
+
+describe('prayerTimes (Riyadh, approximate)', () => {
+  it('is close to published Riyadh times in January', () => {
+    const t = prayerTimes(new Date(Date.UTC(2027, 0, 10)))
+    // جدول منشور للرياض في يناير: الظهر ١٢:٠١، العصر ٣:٠٢، المغرب ٥:٢٣ (يتغير دقايق خلال الشهر)
+    expect(Math.abs(t.dhuhr - (12 * 60 + 1))).toBeLessThanOrEqual(5)
+    expect(Math.abs(t.asr - (15 * 60 + 2))).toBeLessThanOrEqual(5)
+    expect(Math.abs(t.maghrib - (17 * 60 + 23))).toBeLessThanOrEqual(5)
   })
 })

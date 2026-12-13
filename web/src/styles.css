@@ -890,78 +890,99 @@ button {
   gap: var(--space-1);
 }
 
-/* ---------- «رتّب جدولك» ---------- */
-.day-toggles {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
+/* ---------- «رتّب جدولك»: اختيار الشعب ---------- */
+.course-tabs {
+  display: flex;
   gap: var(--space-1);
+  overflow-x: auto;
+  padding-block-end: var(--space-1);
 }
-.day-toggle {
+.course-tab {
+  flex-shrink: 0;
   min-height: var(--size-row);
+  padding: var(--space-1) var(--space-2);
   border: var(--border) solid var(--color-line-strong);
   border-radius: var(--radius-input);
   background: transparent;
-  font-size: var(--text-caption);
-  font-weight: 600;
-}
-.day-toggle[aria-pressed='true'] {
-  background: var(--color-bg);
-  border-color: var(--color-warning);
-  color: var(--color-warning);
-  text-decoration: line-through;
-}
-.filter-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2);
-}
-.filter {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-}
-.filter select {
-  min-height: var(--size-row);
-  border-radius: var(--radius-input);
-  border: var(--border) solid var(--color-line-strong);
-  background: var(--color-bg);
-  color: var(--color-text);
-  font: inherit;
-  padding-inline: var(--space-1);
-}
-.pager {
-  display: flex;
   align-items: center;
-  gap: var(--space-1);
-}
-.pager .icon-btn {
-  font-size: var(--text-title);
-  border: var(--border) solid var(--color-line-strong);
-}
-.pager .icon-btn:disabled {
-  opacity: 0.35;
-}
-.week {
-  display: flex;
-  gap: 2px;
-}
-.week__times {
-  position: relative;
-  flex: 0 0 var(--schedule-time-col);
-  margin-block-start: var(--size-row);
-}
-.week__time {
-  position: absolute;
-  inset-inline-start: 0;
-  transform: translateY(-50%);
-  font-size: var(--text-caption);
   color: var(--color-text-2);
 }
-.week__day {
+.course-tab--done {
+  border-color: var(--color-accent);
+  color: var(--color-text);
+}
+.course-tab[aria-selected='true'] {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.pick-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-block-start: 1px solid var(--color-line);
+}
+.pick-row .row__main {
   flex: 1;
   min-width: 0;
 }
-.week__head {
+.pick-row--on {
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+.pick-row--off {
+  opacity: 0.55;
+}
+.pick-btn {
+  flex-shrink: 0;
+  min-height: var(--size-row);
+  padding-inline: var(--space-2);
+  border: var(--border) solid var(--color-accent);
+  border-radius: var(--radius-input);
+  background: transparent;
+  color: var(--color-accent);
+  font-weight: 700;
+}
+.pick-btn--on {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.pick-btn:disabled {
+  border-color: var(--color-line-strong);
+  color: var(--color-disabled-text);
+  cursor: default;
+}
+.tt-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-2);
+  background: var(--color-surface);
+  border-radius: var(--radius-card);
+  font-weight: 600;
+}
+
+/* الجدول: عمود للوقت، وعمود لكل يوم. على الجوال يتمرر يمين ويسار داخل مكانه. */
+.tt-scroll {
+  overflow-x: auto;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+.tt {
+  display: flex;
+  min-width: var(--tt-min-width);
+}
+.tt__times {
+  flex: 0 0 var(--tt-time-col);
+}
+.tt__day {
+  flex: 1;
+  min-width: 0;
+  border-inline-start: 1px solid var(--color-line);
+}
+.tt__head {
   height: var(--size-row);
   display: flex;
   align-items: center;
@@ -969,24 +990,57 @@ button {
   font-size: var(--text-caption);
   font-weight: 700;
   color: var(--color-text-2);
+  border-block-end: 1px solid var(--color-line);
 }
-.week__col {
+.tt__col {
   position: relative;
-  background: var(--color-surface);
-  border-radius: var(--radius-badge);
 }
-.week__block {
+.tt__time {
   position: absolute;
-  inset-inline: 2px;
+  inset-inline: 0;
+  transform: translateY(-50%);
+  text-align: center;
+  font-size: var(--text-caption);
+  color: var(--color-text-2);
+}
+.tt__line {
+  position: absolute;
+  inset-inline: 0;
+  border-block-start: 1px dashed var(--color-line);
+}
+.tt__line--hour {
+  border-block-start-style: solid;
+}
+.tt__prayer {
+  position: absolute;
+  inset-inline: 0;
+  background: color-mix(in srgb, var(--color-warning) 14%, transparent);
+  border-block: 1px solid color-mix(in srgb, var(--color-warning) 45%, transparent);
+  font-size: var(--text-caption);
+  color: var(--color-warning);
+  padding-inline: 4px;
+}
+.tt__block {
+  position: absolute;
+  inset-inline: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 6px;
+  overflow: hidden;
+  border-radius: var(--radius-badge);
   background: var(--color-accent);
   color: var(--color-on-accent);
-  border-radius: var(--radius-badge);
   font-size: var(--text-caption);
-  font-weight: 700;
   line-height: var(--leading-tight);
-  padding: 2px;
-  overflow: hidden;
-  text-align: center;
+}
+.tt__block--online {
+  background: var(--color-bg);
+  color: var(--color-accent);
+  border: var(--border) dashed var(--color-accent);
+}
+.tt__name {
+  font-weight: 700;
 }
 .crn {
   flex-shrink: 0;
