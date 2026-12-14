@@ -437,3 +437,29 @@ describe('adding courses above the load (up to 19)', () => {
     expect(heavy.totalHours).toBe(16)
   })
 })
+
+describe('a withdrawn or failed general course', () => {
+  // انسحب من «مهارات الاتصال» (عامة) ورسب في «ذكاء الأعمال» (اختياري تخصص).
+  const student = {
+    ...demoStudent,
+    transcript: [...demoStudent.transcript, { course: 'ذاع 1001', grade: 'ع' }, { course: 'نال 1357', grade: 'هـ' }],
+  }
+
+  it('is not «late»: only mandatory major courses are', () => {
+    const plan = buildPlan({ student })
+    expect(plan.late.map((c) => c.key)).toEqual(['نال 1200'])
+    expect(plan.electives).toEqual([])
+  })
+
+  it('can still be added back by hand', () => {
+    const plan = buildPlan({ student, chosenElectives: ['ذاع 1001'] })
+    expect(plan.electives.map((c) => c.key)).toEqual(['ذاع 1001'])
+  })
+
+  it('shows in its group on «وش تدرس هالترم؟», not under late', () => {
+    const groupStudent = { ...student, groups: [{ name: 'المهارات التواصلية والشخصية', required: 1, passed: 0, options: ['ذاع 1001', 'حيا 1001'], names: {} }] }
+    const { sections } = currentTermOptions(groupStudent)
+    expect(sections.find((x) => x.kind === 'late').keys).not.toContain('ذاع 1001')
+    expect(sections.find((x) => x.kind === 'group').keys).toContain('ذاع 1001')
+  })
+})

@@ -44,11 +44,12 @@ export function buildPlan({ student, chosenElectives = [], deferred = [], course
   const done = (key) => status[key] === 'passed' || status[key] === 'in-progress'
   const inProgress = Object.keys(status).filter((key) => status[key] === 'in-progress')
 
-  // ١. المتأخرة: ما تجاوزها أو انسحب منها. (المتطلبات الجامعية الإجبارية مو متأخرة:
-  //    ياخذها أي ترم، فتطلع له في «أضف مادة».)
+  // ١. المتأخرة: مادة تخصص إجبارية ما تجاوزها أو انسحب منها.
+  //    المواد العامة واختياري التخصص مو متأخرة: يقدر ياخذ بدالها مادة ثانية من نفس القسم،
+  //    فتبقى له في «أضف مادة» لو يبي يرجع لها.
   const late = []
   for (const [key, s] of Object.entries(status)) {
-    if (s === 'failed' || s === 'withdrawn') late.push({ key, reason: s, hours: courseHours(key), locks: [] })
+    if (isLate(key, s, courses)) late.push({ key, reason: s, hours: courseHours(key), locks: [] })
   }
   const lateKeys = late.map((c) => c.key)
 
@@ -147,6 +148,11 @@ export function otherPlanCourses({ student, plan, deferred = [], courses = COURS
   return keys.filter((key) => !inPlan.has(key) && !status[key] && !deferred.includes(key) && (courses[key]?.prereqs ?? []).every(done))
 }
 
+// متأخرة = مادة تخصص إجبارية حالتها «ما تجاوزها» أو «انسحب».
+function isLate(key, s, courses = COURSES) {
+  return (s === 'failed' || s === 'withdrawn') && courses[key]?.type === 'mandatory'
+}
+
 // الأقسام اللي ما كمّلها الطالب، وكم باقي من كل قسم.
 export function openGroups(groups) {
   return groups
@@ -218,7 +224,7 @@ export function reviewPlan({ student, removed = [], chosenElectives = [], maxHou
 // detected = اللي الملف نفسه قال إنه يدرسها (بدون تقدير)، نحددها له من البداية.
 export function currentTermOptions(student) {
   const status = latestStatusByCourse(student.transcript)
-  const late = Object.keys(status).filter((key) => status[key] === 'failed' || status[key] === 'withdrawn')
+  const late = Object.keys(status).filter((key) => isLate(key, status[key]))
   const detected = Object.keys(status).filter((key) => status[key] === 'in-progress')
 
   // كل مادة تطلع مرة وحدة بس، في أول قسم تنتمي له. اللي خلّصها ما تطلع.
