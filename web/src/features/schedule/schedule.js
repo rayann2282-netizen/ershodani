@@ -67,6 +67,9 @@ export function scoreSchedule(sections) {
   return { days: Object.keys(byDay).map(Number).sort(), gaps, earliest: earliest === Infinity ? null : earliest }
 }
 
+// الأحسن أول: الأقل أيام، بعدها الأقل فراغ، بعدها اللي يبدأ متأخر.
+const byComfort = (a, b) => a.days.length - b.days.length || a.gaps - b.gaps || (b.earliest ?? 0) - (a.earliest ?? 0)
+
 // الجداول كلها: لكل مادة شعبة وحدة، وما فيه تعارض.
 // يرجّع: الجداول مرتبة (الأقل أيام، بعدها الأقل فراغ، بعدها الأبدأ متأخر)،
 // والمواد اللي ما لها شعب في مقره (missing)، واللي شعبها كلها ما تمشي مع الفلاتر (blocked).
@@ -110,7 +113,7 @@ export function buildSchedules({ courses, sections, campus, filters = {}, limit 
 
   const schedules = found
     .map((list) => ({ sections: list, ...scoreSchedule(list) }))
-    .sort((a, b) => a.days.length - b.days.length || a.gaps - b.gaps || (b.earliest ?? 0) - (a.earliest ?? 0))
+    .sort(byComfort)
     .slice(0, limit)
 
   // لو ما لقينا ولا جدول: وش المادتين اللي كل شعبهم تتعارض؟ عشان نقول للطالب وش يشيل.
@@ -150,12 +153,15 @@ export function clashWith(section, picked) {
   return picked.find((p) => p.c !== section.c && sectionsConflict(p, section))?.c ?? null
 }
 
-// «كمّل لي الباقي»: الشعب اللي اختارها تبقى ثابتة، ونرتب باقي المواد حولها بأحسن جدول.
+// «كمّل لي الباقي»: الشعب اللي اختارها تبقى ثابتة، ونرتب باقي المواد حولها.
+// يرجّع كل الجداول الممكنة (options) مرتبة من الأحسن، والطالب يقلّب بينها. picks = الأحسن.
+// نرتبها بالجدول كامل (مع اختياراته)، مو بس بالمواد اللي رتبناها.
 export function fillSchedule({ picked, courses, sections, campus, filters = {} }) {
   const rest = courses.filter((c) => !picked.some((p) => p.c === c))
   const free = sections.filter((s) => !picked.some((p) => sectionsConflict(p, s)))
-  const result = buildSchedules({ courses: rest, sections: free, campus, filters, limit: 1 })
-  return { picks: result.schedules[0] ? [...picked, ...result.schedules[0].sections] : null, missing: result.missing, blocked: result.blocked }
+  const result = buildSchedules({ courses: rest, sections: free, campus, filters, limit: Infinity })
+  const options = result.schedules.map((s) => [...picked, ...s.sections]).map((list) => ({ sections: list, ...scoreSchedule(list) })).sort(byComfort)
+  return { picks: options[0]?.sections ?? null, options, capped: result.capped, missing: result.missing, blocked: result.blocked }
 }
 
 // ---------- بريك الصلاة ----------

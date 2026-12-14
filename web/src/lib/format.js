@@ -48,6 +48,14 @@ export function seatsCount(n) {
   return `${ar(n)} مقعد`
 }
 
+// «يوم واحد» / «يومين» / «٣ أيام»
+export function daysCount(n) {
+  if (n === 1) return 'يوم واحد'
+  if (n === 2) return 'يومين'
+  if (n >= 3 && n <= 10) return `${ar(n)} أيام`
+  return `${ar(n)} يوم`
+}
+
 // «شعبة وحدة» / «شعبتين» / «٥ شعب» / «١٢ شعبة»
 export function sectionsCount(n) {
   if (n === 1) return 'شعبة وحدة'

@@ -163,6 +163,17 @@ describe('picking sections by hand', () => {
     expect(picks.some((p, i) => picks.some((q, j) => i < j && sectionsConflict(p, q)))).toBe(false)
   })
 
+  it('returns every schedule that fits, best first, each keeping the picks', () => {
+    const B3 = sec('B', '3', [[[4], '0800', '0915']]) // خميس: يوم ثالث
+    const { options, picks } = fillSchedule({ picked: [A1], courses: ['A', 'B'], sections: [A1, A2, B1, B2, B3], campus: 'm' })
+    expect(options.map((o) => o.sections.map((s) => s.crn))).toEqual([
+      ['A-1', 'B-2'], // أحد وثلاثاء بس
+      ['A-1', 'B-3'], // + الخميس
+    ]) // B1 يتعارض مع A1، فما يطلع
+    expect(options.map((o) => o.days.length)).toEqual([2, 3])
+    expect(picks).toBe(options[0].sections)
+  })
+
   it('returns null when nothing fits around the picks', () => {
     const onlyClash = sec('B', '9', [[[1], '1000', '1115']]) // يتعارض مع A2
     expect(fillSchedule({ picked: [A2], courses: ['A', 'B'], sections: [A2, onlyClash], campus: 'm' }).picks).toBeNull()

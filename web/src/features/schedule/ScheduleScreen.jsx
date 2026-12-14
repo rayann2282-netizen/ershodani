@@ -4,12 +4,13 @@ import { AlertIcon, Spinner } from '../../components/Icons.jsx'
 import { useStudent } from '../courses/StudentContext.jsx'
 import { buildPlan } from '../courses/plan.js'
 import { courseHours, courseName } from '../../data/studyPlan.js'
-import { ar, courseCode, coursesCount, hoursCount, seatsCount } from '../../lib/format.js'
+import { ar, courseCode, coursesCount, daysCount, hoursCount, seatsCount } from '../../lib/format.js'
 import { DAYS, buildSchedules, clashWith, examClashes, fillSchedule, formatTime, meetingsOf, PRAYER_BREAKS } from './schedule.js'
 import { CampusPicker, SectionRow, formatDate, meetingsText, useCampus, useSections } from './sectionsShared.jsx'
 
 // «رتّب جدولك»: الطالب يشوف مواد خطته فوق، يضغط مادة وتطلع شعبها، ويختار الشعبة اللي تناسبه.
 // الشعب اللي تتعارض مع اختياراته تنطفي. وزر «كمّل لي الباقي» يرتب باقي المواد حول اختياراته.
+// بعد «رتّب لي جدول» يقلّب بالأسهم بين كل الجداول الممكنة (الأحسن أول).
 // الجدول تحت: خطوط كل نص ساعة، وبريك الصلاة (الظهر والعصر).
 
 export default function ScheduleScreen() {
@@ -23,6 +24,8 @@ export default function ScheduleScreen() {
   const [active, setActive] = useState(null)
   const [openOnly, setOpenOnly] = useState(false)
   const [fillFailed, setFillFailed] = useState(null) // ليش ما قدرنا نكمّل (نص)، أو null
+  // الجداول اللي طلعت من «رتّب لي جدول»، ورقم اللي يشوفه الحين. يختفي أول ما يغيّر شعبة بيده.
+  const [browse, setBrowse] = useState(null) // { options, capped, index } أو null
 
   useEffect(() => {
     if (!active && courses.length) setActive(courses.find((c) => !picks.some((p) => p.c === c)) ?? courses[0])
@@ -58,16 +61,25 @@ export default function ScheduleScreen() {
 
   const pick = (section) => {
     setFillFailed(null)
+    setBrowse(null)
     setPicks([...picks.filter((p) => p.c !== section.c), section])
     // نروح للمادة الجاية اللي ما اخترنا لها
     const next = courses.find((c) => c !== section.c && !picks.some((p) => p.c === c))
     if (next) setActive(next)
   }
-  const unpick = (course) => setPicks(picks.filter((p) => p.c !== course))
+  const unpick = (course) => {
+    setBrowse(null)
+    setPicks(picks.filter((p) => p.c !== course))
+  }
+  const showOption = (index) => {
+    setBrowse({ ...browse, index })
+    setPicks(browse.options[index].sections)
+  }
   const fillRest = () => {
     const result = fillSchedule({ picked: picks, courses, sections: data.sections, campus, filters: { openOnly } })
     if (result.picks) {
       setPicks(result.picks)
+      setBrowse({ options: result.options, capped: result.capped, index: 0 })
       setFillFailed(null)
       return
     }
@@ -157,9 +169,11 @@ export default function ScheduleScreen() {
           </div>
         )}
         {picks.length > 0 && (
-          <button type="button" className="btn btn--text" onClick={() => setPicks([])}>امسح اختياراتي</button>
+          <button type="button" className="btn btn--text" onClick={() => { setBrowse(null); setPicks([]) }}>امسح اختياراتي</button>
         )}
       </div>
+
+      {browse && <BrowseBar browse={browse} onShow={showOption} />}
 
       {/* ملخص الجدول */}
       <div className="tt-summary" role="status">
@@ -187,6 +201,34 @@ export default function ScheduleScreen() {
       <p className="caption muted">المقاعد آخر تحديث: {formatDate(data.updatedAt)}. تأكد منها في الخدمات الذاتية وقت التسجيل.</p>
     </Shell>
   )
+}
+
+// ‹ جدول ٣ من ٤٢ ›: يقلّب بين الجداول. في RTL أول زر يطلع يمين، فهو «اللي قبل».
+function BrowseBar({ browse, onShow }) {
+  const { options, capped, index } = browse
+  const o = options[index]
+  const about = `${daysCount(o.days.length)} دوام · ${gapText(o.gaps)}` // وقت آخر محاضرة مكتوب تحت في الملخص
+  if (options.length === 1) {
+    return <p className="caption muted" role="status">هذا الجدول الوحيد اللي يمشي مع موادك · {about}</p>
+  }
+  return (
+    <div className="tt-browse" role="group" aria-label="الجداول الممكنة">
+      <button type="button" className="tt-browse__arrow" aria-label="الجدول اللي قبل" disabled={index === 0} onClick={() => onShow(index - 1)}>›</button>
+      <div className="tt-browse__mid" aria-live="polite">
+        <span className="semibold">جدول {ar(index + 1)} من {ar(options.length)}{capped ? '+' : ''}</span>
+        <span className="caption muted">{about}</span>
+      </div>
+      <button type="button" className="tt-browse__arrow" aria-label="الجدول اللي بعده" disabled={index === options.length - 1} onClick={() => onShow(index + 1)}>‹</button>
+    </div>
+  )
+}
+
+// فراغ بين المحاضرات في الأسبوع كله: «بدون فراغ» / «فراغ ٤٥ دقيقة» / «فراغ ٢٫٥ ساعة»
+function gapText(minutes) {
+  if (minutes === 0) return 'بدون فراغ'
+  if (minutes < 60) return `فراغ ${ar(minutes)} دقيقة`
+  const hours = Math.round(minutes / 30) / 2
+  return `فراغ ${ar(hours)} ساعة`
 }
 
 function Shell({ children }) {
