@@ -45,7 +45,7 @@ export function buildPlan({ student, chosenElectives = [], deferred = [], course
   const inProgress = Object.keys(status).filter((key) => status[key] === 'in-progress')
 
   // ١. المتأخرة: ما تجاوزها أو انسحب منها. (المتطلبات الجامعية الإجبارية مو متأخرة:
-  //    ياخذها أي ترم، فتطلع له في «اختر متطلباتك».)
+  //    ياخذها أي ترم، فتطلع له في «أضف مادة».)
   const late = []
   for (const [key, s] of Object.entries(status)) {
     if (s === 'failed' || s === 'withdrawn') late.push({ key, reason: s, hours: courseHours(key), locks: [] })
@@ -89,13 +89,22 @@ export function buildPlan({ student, chosenElectives = [], deferred = [], course
   // كل مادة متأخرة: وش المواد اللي قفلتها؟
   for (const item of late) item.locks = locked.filter((l) => l.blockedBy.includes(item.key)).map((l) => l.key)
 
-  // ٤. المتطلبات اللي اختارها، وبعدها نشيل المؤجلة. (اختياري التخصص اللي انقفل عليه متطلبه ما يدخل.)
-  const electives = chosenElectives.filter((key) => prereqsOf(key).every(isSatisfied)).map((key) => ({ key, hours: courseHours(key) }))
+  // ٤. المواد اللي أضافها بنفسه (متطلبات، أو مواد ثانية من خطته)، وبعدها نشيل المؤجلة.
+  //    اللي انقفل عليه متطلبها ما تدخل، واللي دخلت أصلًا من الحمل ما تنحسب مرتين.
+  const electives = chosenElectives
+    .filter((key) => !thisTerm.has(key) && !done(key) && prereqsOf(key).every(isSatisfied))
+    .map((key) => ({ key, hours: courseHours(key) }))
   const keep = (c) => !deferred.includes(c.key)
   const planned = [...late, ...eligible, ...electives].filter(keep)
 
   const totalHours = planned.reduce((sum, c) => sum + c.hours, 0)
-  const overBy = Math.max(0, totalHours - maxHours)
+  // الحمل (١٢/١٥/١٩) يحدد كم مادة نحط له تلقائي. وفوقه يقدر يضيف بيده لين حد الجامعة (١٩).
+  // فنحذّر لو المواد التلقائية زادت عن الحمل، أو لو الخطة كلها زادت عن ١٩.
+  const autoHours = [...late, ...eligible].filter(keep).reduce((sum, c) => sum + c.hours, 0)
+  const overLoad = autoHours - maxHours
+  const overMax = totalHours - MAX_HOURS
+  const overBy = Math.max(0, overLoad, overMax)
+  const limit = overMax >= overLoad ? MAX_HOURS : maxHours
 
   // ٥. لو زادت عن الحد: نقترح مادة ما تقفل أي مادة إجبارية، وساعاتها تكفي.
   // نبدأ بالمتطلبات اللي اختارها، بعدها مواد المستوى الجاي، بعدها مستواك، وآخر شي المتأخرة.
@@ -117,12 +126,25 @@ export function buildPlan({ student, chosenElectives = [], deferred = [], course
     totalHours,
     courseCount: planned.length,
     maxHours,
-    remainingHours: Math.max(0, maxHours - totalHours),
+    remainingHours: Math.max(0, MAX_HOURS - totalHours), // كم يقدر يضيف بيده
+    extraHours: Math.max(0, totalHours - maxHours), // كم أضاف فوق الحمل
     overBy,
+    limit, // الحد اللي زاد عنه: الحمل أو ١٩
     deferSuggestion,
     inProgress,
     isEmpty: planned.length === 0 && locked.length === 0,
   }
+}
+
+// «مواد ثانية من خطتك»: مواد إجبارية متطلباتها خالصة بس ما دخلت الخطة (عشان الحمل).
+// يقدر يضيفها بيده من «أضف مادة». المقفلة والمؤجلة والمتأخرة ما تطلع هنا.
+export function otherPlanCourses({ student, plan, deferred = [], courses = COURSES }) {
+  const status = latestStatusByCourse(student.transcript)
+  const done = (key) => status[key] === 'passed' || status[key] === 'in-progress'
+  const inPlan = new Set([...plan.late, ...plan.eligible].map((c) => c.key))
+  const levels = [student.currentLevel, ...(student.remainingLevels ?? [])]
+  const keys = [...new Set(levels.flatMap((l) => l?.courses ?? []))]
+  return keys.filter((key) => !inPlan.has(key) && !status[key] && !deferred.includes(key) && (courses[key]?.prereqs ?? []).every(done))
 }
 
 // الأقسام اللي ما كمّلها الطالب، وكم باقي من كل قسم.

@@ -3,8 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { BackHeader } from '../../components/BackHeader.jsx'
 import { CheckIcon } from '../../components/Icons.jsx'
 import { useStudent } from './StudentContext.jsx'
-import { buildPlan, openGroups, unmetPrereqs } from './plan.js'
-import { courseHours, courseName, UNIVERSITY_COURSE_HOURS } from '../../data/studyPlan.js'
+import { buildPlan, openGroups, otherPlanCourses, unmetPrereqs } from './plan.js'
+import { courseHours, courseName, MAX_HOURS, UNIVERSITY_COURSE_HOURS } from '../../data/studyPlan.js'
 import { ar, courseCode, coursesCount } from '../../lib/format.js'
 
 // الحالات: ?state=full (وصل الحد) | empty (كمّل كل الأقسام)
@@ -16,10 +16,13 @@ export default function ElectivesScreen() {
   const navigate = useNavigate()
   const { student, chosenElectives, setChosenElectives, maxHours, removed } = useStudent()
 
-  // الساعات المتاحة = الحد ناقص الخطة بدون متطلبات.
+  // الساعات المتاحة = حد الجامعة (١٩) ناقص الخطة بدون اللي أضافه. الحمل يحدد بس المواد التلقائية.
   const basePlan = buildPlan({ student, maxHours, deferred: removed })
   const cap = basePlan.remainingHours
-  const groups = state === 'empty' ? [] : openGroups(student.groups)
+  // «مواد ثانية من خطتك»: مواد إجبارية متاحة ما دخلت عشان الحمل. قسم بلا عدد محدد.
+  const others = otherPlanCourses({ student, plan: basePlan, deferred: removed })
+  const ownGroup = others.length ? [{ name: 'مواد ثانية من خطتك', options: others, required: others.length, remaining: others.length, own: true }] : []
+  const groups = state === 'empty' ? [] : [...ownGroup, ...openGroups(student.groups)]
   const doneGroups = student.groups.filter((g) => g.passed >= g.required).map((g) => ar(g.name))
   const [picked, setPicked] = useState(state === 'full' ? FULL_PICKS : chosenElectives)
   // كل مادة بساعاتها: المتطلبات الجامعية ٢، واختياري التخصص ٣.
@@ -46,8 +49,8 @@ export default function ElectivesScreen() {
       <main className="screen">
         <BackHeader to="/plan" label="رجوع لخطتك"><span className="muted">خطتك</span></BackHeader>
         <div className="stack stack--2 grow" style={{ justifyContent: 'center' }}>
-          <h1 className="display">كمّلت متطلباتك الجامعية</h1>
-          <p className="muted">ما باقي لك قسم تختار منه. خطتك تبقى {ar(basePlan.totalHours)} ساعة، وهذا تحت الحد وما يأخرك عن التخرج.</p>
+          <h1 className="display">ما باقي شي تضيفه</h1>
+          <p className="muted">كمّلت متطلباتك، ومواد خطتك المتاحة كلها في خطتك. خطتك تبقى {ar(basePlan.totalHours)} ساعة، وهذا تحت الحد وما يأخرك عن التخرج.</p>
         </div>
         <Link to="/plan" className="btn btn--primary">ارجع لخطتي</Link>
       </main>
@@ -59,13 +62,13 @@ export default function ElectivesScreen() {
       <BackHeader to="/plan" label="رجوع لخطتك"><span className="muted">خطتك</span></BackHeader>
 
       <div className="stack">
-        <h1 className="title">اختر متطلباتك</h1>
+        <h1 className="title">أضف مادة</h1>
         <div className="hero-number" style={{ gap: 'var(--space-1)' }}>
           <span className="display">{ar(usedHours)}</span>
           <span className="title title--light muted">من {ar(cap)} ساعات</span>
         </div>
         <div className="caption" role="status" style={{ color: atCap && picked.length ? 'var(--color-text)' : 'var(--color-text-2)' }}>
-          {atCap && picked.length ? `وصلت حد الـ ${ar(basePlan.maxHours)} ساعة. تبي مادة ثانية؟ شيل اختيار من فوق أول.` : 'نعرض لك بس الأقسام اللي ما كمّلتها'}
+          {atCap && picked.length ? `وصلت حد الـ ${ar(MAX_HOURS)} ساعة. تبي مادة ثانية؟ شيل اختيار من فوق أول.` : `تقدر تضيف فوق الحمل لين ${ar(MAX_HOURS)} ساعة`}
         </div>
       </div>
 
@@ -77,7 +80,7 @@ export default function ElectivesScreen() {
             <section key={g.name} className="card card--flush" style={{ paddingBlockEnd: 'var(--space-1)' }} aria-label={g.name}>
               <div className="card__head">
                 <span className="bold">{ar(g.name)}</span>
-                <span className="row__end caption">{groupDone ? 'كمّلته' : `باقي ${ar(g.remaining - inGroup)} من ${ar(g.required)}`}</span>
+                <span className="row__end caption">{g.own ? 'متطلباتها خالصة' : groupDone ? 'كمّلته' : `باقي ${ar(g.remaining - inGroup)} من ${ar(g.required)}`}</span>
               </div>
               {[...g.options].sort((a, b) => Math.sign(missing(a).length) - Math.sign(missing(b).length)).map((key) => {
                 const on = picked.includes(key)

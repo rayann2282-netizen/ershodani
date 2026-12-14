@@ -9,7 +9,7 @@ import { DEFAULT_LOAD, gradeStatus, loadHours, withCurrentCourses } from './plan
 const StudentContext = createContext(null)
 
 // المتطلبات الجامعية الإجبارية (القرآن، المهارات اللغوية) ياخذها أي ترم،
-// فنحطها أول قسم في «اختر متطلباتك» بدل ما تكون «متأخرة».
+// فنحطها أول قسم في «أضف مادة» بدل ما تكون «متأخرة».
 export function withMandatoryGroup(groups, mandatoryUniversity) {
   if (!mandatoryUniversity?.length) return groups
   return [{ name: 'متطلب جامعي إجباري', required: mandatoryUniversity.length, passed: 0, options: mandatoryUniversity, names: {} }, ...groups]

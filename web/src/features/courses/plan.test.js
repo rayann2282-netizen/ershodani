@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildPlan, gradeStatus, openGroups, loadHours, locksIfRemoved, reviewPlan, currentTermOptions, withCurrentCourses, dropImpact, progressSummary, unmetPrereqs } from './plan.js'
+import { buildPlan, gradeStatus, otherPlanCourses, openGroups, loadHours, locksIfRemoved, reviewPlan, currentTermOptions, withCurrentCourses, dropImpact, progressSummary, unmetPrereqs } from './plan.js'
 import { demoStudent, studentForState } from '../../data/mockStudents.js'
 
 describe('gradeStatus', () => {
@@ -396,5 +396,44 @@ describe('major electives (choose 3 of 27)', () => {
 
   it('does not count an elective as «locked» when the student drops its prerequisite', () => {
     expect(locksIfRemoved('نال 1341', { transcript: [] })).not.toContain('نال 1470')
+  })
+})
+
+describe('adding courses above the load (up to 19)', () => {
+  const student = {
+    transcript: ['نال 1130', 'نال 1235', 'نال 1200', 'عال 1241', 'عال 1242', 'نال 1220'].map((course) => ({ course, grade: 'ب' })),
+    currentLevel: { level: 4, courses: ['حسب 1250', 'نال 1241', 'نال 1290'] },
+    remainingLevels: [{ level: 5, courses: ['عال 1322', 'نال 1350', 'نال 1310', 'نال 1321'] }],
+    mandatoryUniversity: [],
+    groups: [],
+  }
+  const light = buildPlan({ student, maxHours: 12 }) // ١٢ ساعة تلقائي: مستوى ٤ (٨) + أنظمة التشغيل (٤)
+
+  it('lists available plan courses the load left out, not the locked ones', () => {
+    // قواعد البيانات متاحة. الفنتك وبنية المؤسسات متطلبها في خطة هالترم: مقفلة.
+    expect(otherPlanCourses({ student, plan: light })).toEqual(['نال 1321'])
+  })
+
+  it('adds a chosen plan course above the load without a warning, and says how much is left to 19', () => {
+    const plan = buildPlan({ student, maxHours: 12, chosenElectives: ['نال 1321'] })
+    expect(plan.electives.map((c) => c.key)).toEqual(['نال 1321'])
+    expect(plan.totalHours).toBe(16)
+    expect(plan.extraHours).toBe(4)
+    expect(plan.overBy).toBe(0)
+    expect(plan.remainingHours).toBe(3)
+  })
+
+  it('warns only when the whole plan goes over 19', () => {
+    const plan = buildPlan({ student, maxHours: 12, chosenElectives: ['نال 1321', 'ذاع 1001', 'دار 1001'] })
+    expect(plan.totalHours).toBe(20)
+    expect(plan.overBy).toBe(1)
+    expect(plan.limit).toBe(19)
+  })
+
+  it('does not count a chosen course twice when a heavier load fills it anyway', () => {
+    const heavy = buildPlan({ student, maxHours: 19, chosenElectives: ['نال 1321'] })
+    expect(heavy.eligible.map((c) => c.key)).toContain('نال 1321')
+    expect(heavy.electives).toEqual([])
+    expect(heavy.totalHours).toBe(16)
   })
 })

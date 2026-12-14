@@ -122,7 +122,8 @@ export default function PlanScreen() {
         <div className="hero-number">
           <span className="display">{coursesCount(plan.courseCount)}</span>
           <span className={plan.overBy ? 'title warn' : 'title title--light muted'}>
-            {ar(plan.totalHours)} من {ar(plan.maxHours)} ساعة
+            {/* لو أضاف فوق الحمل، الحد صار ١٩ (حد الجامعة) */}
+            {ar(plan.totalHours)} من {ar(plan.overBy ? plan.limit : plan.extraHours ? MAX_HOURS : plan.maxHours)} ساعة
           </span>
         </div>
         {/* مواد هالترم (حددها في «وش تدرس هالترم؟»): نوضح إننا حسبناه بينجح فيها، ويقدر يعدّلها. */}
@@ -148,9 +149,9 @@ export default function PlanScreen() {
         <div role="alert" className="alert">
           <div className="alert__title">زادت {hoursCount(plan.overBy)} عن الحد</div>
           <div className="alert__body">
-            الحد {ar(plan.maxHours)} ساعة.
+            الحد {ar(plan.limit)} ساعة.
             {plan.deferSuggestion && ` نقترح تأجّل «${courseName(plan.deferSuggestion)}» للترم اللي بعده، لأنها ما تقفل عليك أي مادة إجبارية.`}
-            {!plan.deferSuggestion && plan.maxHours < MAX_HOURS && ` مواد مستواك أكثر من الحمل اللي اخترته. اختر حمل أثقل، أو شيل متطلب اخترته.`}
+            {!plan.deferSuggestion && plan.limit < MAX_HOURS && ` مواد مستواك أكثر من الحمل اللي اخترته. اختر حمل أثقل، أو شيل متطلب اخترته.`}
           </div>
         </div>
       )}
@@ -214,7 +215,7 @@ export default function PlanScreen() {
           </div>
         ))}
 
-        {plan.electives.length > 0 && <div className="section-label">متطلبات اخترتها</div>}
+        {plan.electives.length > 0 && <div className="section-label">مواد أضفتها</div>}
         {plan.electives.map((c) => (
           <div key={c.key} className="row rise" style={rise(c.key)}>
             <span>{courseName(c.key)}</span>
@@ -227,8 +228,8 @@ export default function PlanScreen() {
         {plan.remainingHours > 0 && !plan.overBy && (
           <Link to="/electives" className="dashed-add" data-no-capture>
             <span className="plus">+</span>
-            <span className="semibold">باقي لك {hoursCount(plan.remainingHours)}</span>
-            <span className="row__end caption">اختر متطلباتك</span>
+            <span className="semibold">أضف مادة</span>
+            <span className="row__end caption">تقدر تضيف {hoursCount(plan.remainingHours)}</span>
           </Link>
         )}
 
@@ -280,7 +281,7 @@ export default function PlanScreen() {
                 أجّلها · تصير {ar(plan.totalHours - courseHoursOf(plan, plan.deferSuggestion))} ساعة
               </button>
             )}
-            {/* يروح لـ«اختر متطلباتك» ويشيل اللي يبيه من هناك. لو ما اختار متطلبات، ما فيه شي يشيله بيده. */}
+            {/* يروح لـ«أضف مادة» ويشيل اللي يبيه من هناك. لو ما اختار متطلبات، ما فيه شي يشيله بيده. */}
             {plan.electives.length > 0 && (
               <Link to={`/electives${location.search}`} className="btn btn--secondary">أختار بنفسي وش أشيل</Link>
             )}

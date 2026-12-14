@@ -19,7 +19,7 @@ const LINKS = [
   ['خطتك · حذف (ع)', '/plan?state=withdrawn'],
   ['خطتك · مادة تدرسها الحين (م)', '/plan?state=in-progress'],
   ['مادة مقفلة', '/plan/locked/' + encodeURIComponent('عال 1322')],
-  ['اختر متطلباتك', '/electives'],
+  ['أضف مادة', '/electives'],
   ['اختر · وصل الحد', '/electives?state=full'],
   ['اختر · كمّل المتطلبات', '/electives?state=empty'],
   ['المعدل اللي تحتاجه', '/gpa'],

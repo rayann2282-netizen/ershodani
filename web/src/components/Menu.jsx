@@ -9,7 +9,7 @@ const PAGES = [
   { to: '/home', label: 'الرئيسية', icon: '🏠', needsRecord: true },
   { to: '/plan', label: 'خطتك للترم الجاي', icon: '📋', needsRecord: true },
   { to: '/confirm', label: 'تأكيد موادك', icon: '✅', needsRecord: true },
-  { to: '/electives', label: 'اختر متطلباتك', icon: '➕', needsRecord: true },
+  { to: '/electives', label: 'أضف مادة', icon: '➕', needsRecord: true },
   { to: '/schedule', label: 'رتّب جدولك', icon: '📅', needsRecord: true },
   { to: '/sections', label: 'الشعب المتوفرة', icon: '🗂️', needsRecord: true },
   { to: '/gpa', label: 'المعدل اللي تحتاجه', icon: '🎯', needsRecord: true },
