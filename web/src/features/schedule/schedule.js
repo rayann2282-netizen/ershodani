@@ -170,3 +170,39 @@ export const PRAYER_BREAKS = [
   { label: 'بريك الظهر', start: 12 * 60, end: 13 * 60 },
   { label: 'بريك العصر', start: 15 * 60 + 10, end: 15 * 60 + 45 },
 ]
+
+// ---------- «رتّب جدولك بدون ملفات»: البحث عن مادة ----------
+// نوحّد الكتابة عشان «اساسيات» تلقى «أساسيات»، و«نال١٢٢٠» تلقى «نال 1220».
+export function normalizeSearch(text) {
+  return String(text)
+    .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/[ـً-ْ]/g, '') // التطويل والتشكيل
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+// المواد اللي لها شعب في مقره ويطابق اسمها أو رمزها اللي كتبه. nameOf يرجع اسم المادة (أو null لو ما نعرفها).
+// يرجع [{ key, name }] مرتبة: اللي يبدأ بالكلمة أول، وبعدها بالرمز.
+export function searchCourses({ query, sections, campus, nameOf, exclude = [], limit = 8 }) {
+  const q = normalizeSearch(query)
+  if (!q) return []
+  const qTight = q.replace(/ /g, '')
+  const keys = [...new Set(sections.filter((s) => s.g === campus).map((s) => s.c))]
+  const found = []
+  for (const key of keys) {
+    const name = nameOf(key)
+    if (!name || exclude.includes(key)) continue
+    const n = normalizeSearch(name)
+    const k = normalizeSearch(key)
+    const byName = n.includes(q)
+    const byCode = k.replace(/ /g, '').includes(qTight)
+    if (byName || byCode) found.push({ key, name, rank: n.startsWith(q) || k.startsWith(q) ? 0 : 1 })
+  }
+  return found
+    .sort((a, b) => a.rank - b.rank || a.key.localeCompare(b.key, 'ar'))
+    .slice(0, limit)
+    .map(({ key, name }) => ({ key, name }))
+}

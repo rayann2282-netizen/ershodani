@@ -11,6 +11,7 @@ const PAGES = [
   { to: '/confirm', label: 'تأكيد موادك', icon: '✅', needsRecord: true },
   { to: '/electives', label: 'أضف مادة', icon: '➕', needsRecord: true },
   { to: '/schedule', label: 'رتّب جدولك', icon: '📅', needsRecord: true },
+  { to: '/schedule/free', label: 'رتّب جدولك بدون ملفات', icon: '🗓️', withoutRecord: true },
   { to: '/sections', label: 'الشعب المتوفرة', icon: '🗂️', needsRecord: true },
   { to: '/gpa', label: 'المعدل اللي تحتاجه', icon: '🎯', needsRecord: true },
   { to: '/upload', label: 'ارفع ملفاتك من جديد', icon: '📄' },
@@ -33,7 +34,7 @@ export function MenuButton() {
     return () => window.removeEventListener('keydown', onKey)
   }, [open])
 
-  const pages = PAGES.filter((p) => hasRecord || !p.needsRecord)
+  const pages = PAGES.filter((p) => (hasRecord ? !p.withoutRecord : !p.needsRecord))
 
   function close() {
     setOpen(false)
@@ -63,7 +64,7 @@ export function MenuButton() {
             </div>
 
             {pages.map((p) => (
-              <Link key={p.to} to={p.to} className="drawer__link" aria-current={pathname.startsWith(p.to) ? 'page' : undefined} onClick={() => setOpen(false)}>
+              <Link key={p.to} to={p.to} className="drawer__link" aria-current={pathname === p.to || pathname.startsWith(`${p.to}/`) ? 'page' : undefined} onClick={() => setOpen(false)}>
                 <span aria-hidden="true">{p.icon}</span>
                 {p.label}
               </Link>

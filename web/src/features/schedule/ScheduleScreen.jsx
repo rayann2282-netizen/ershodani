@@ -3,24 +3,25 @@ import { BackHeader } from '../../components/BackHeader.jsx'
 import { AlertIcon, Spinner } from '../../components/Icons.jsx'
 import { useStudent } from '../courses/StudentContext.jsx'
 import { buildPlan } from '../courses/plan.js'
-import { courseHours, courseName } from '../../data/studyPlan.js'
+import { COURSES, MAX_HOURS, UNIVERSITY_COURSES, courseHours, courseName } from '../../data/studyPlan.js'
 import { ar, courseCode, coursesCount, daysCount, hoursCount, seatsCount } from '../../lib/format.js'
-import { DAYS, buildSchedules, clashWith, examClashes, fillSchedule, formatTime, meetingsOf, PRAYER_BREAKS } from './schedule.js'
+import { DAYS, buildSchedules, clashWith, examClashes, fillSchedule, formatTime, meetingsOf, PRAYER_BREAKS, searchCourses } from './schedule.js'
 import { CampusPicker, SectionRow, formatDate, meetingsText, useCampus, useSections } from './sectionsShared.jsx'
 
 // «رتّب جدولك»: الطالب يشوف مواد خطته فوق، يضغط مادة وتطلع شعبها، ويختار الشعبة اللي تناسبه.
 // الشعب اللي تتعارض مع اختياراته تنطفي. وزر «كمّل لي الباقي» يرتب باقي المواد حول اختياراته.
 // بعد «رتّب لي جدول» يقلّب بالأسهم بين كل الجداول الممكنة (الأحسن أول).
 // الجدول تحت: خطوط كل نص ساعة، وبريك الصلاة (الظهر والعصر).
+// free (رابط /schedule/free): بدون ملفات. الطالب يدوّر على مواده بنفسه ويضيفها، وارشدني ما يقترح شي.
 
-export default function ScheduleScreen() {
+export default function ScheduleScreen({ free = false }) {
   const { student, chosenElectives, removed, maxHours } = useStudent()
-  const plan = buildPlan({ student, chosenElectives, deferred: removed, maxHours })
-  const courses = [...plan.late, ...plan.eligible, ...plan.electives].map((c) => c.key)
-
   const { data, loadError } = useSections()
+  const [freeCourses, setFreeCourses] = useFreeCourses(data?.term)
+  const courses = free ? freeCourses : planCourses(buildPlan({ student, chosenElectives, deferred: removed, maxHours }))
+
   const [campus, setCampus] = useCampus()
-  const [picks, setPicks] = usePicks(data?.term, campus, data?.sections)
+  const [picks, setPicks] = usePicks(data?.term, campus, data?.sections, free)
   const [active, setActive] = useState(null)
   const [openOnly, setOpenOnly] = useState(false)
   const [fillFailed, setFillFailed] = useState(null) // ليش ما قدرنا نكمّل (نص)، أو null
@@ -28,12 +29,13 @@ export default function ScheduleScreen() {
   const [browse, setBrowse] = useState(null) // { options, capped, index } أو null
 
   useEffect(() => {
-    if (!active && courses.length) setActive(courses.find((c) => !picks.some((p) => p.c === c)) ?? courses[0])
+    if (active && !courses.includes(active)) setActive(null)
+    else if (!active && courses.length) setActive(courses.find((c) => !picks.some((p) => p.c === c)) ?? courses[0])
   }, [active, courses, picks])
 
   if (loadError) {
     return (
-      <Shell>
+      <Shell free={free}>
         <div role="alert" className="alert">
           <div className="alert__title"><span className="warn"><AlertIcon size={18} /></span>ما قدرنا نحمّل الشعب</div>
           <div className="alert__body">تأكد من النت وارجع للصفحة.</div>
@@ -43,7 +45,7 @@ export default function ScheduleScreen() {
   }
   if (!data) {
     return (
-      <Shell>
+      <Shell free={free}>
         <div className="stack" role="status" style={{ alignItems: 'center', paddingBlock: 'var(--space-4)' }}>
           <Spinner />
           <span className="muted">نجيب الشعب…</span>
@@ -53,7 +55,7 @@ export default function ScheduleScreen() {
   }
   if (!campus) {
     return (
-      <Shell>
+      <Shell free={free}>
         <CampusPicker campuses={data.campuses} onPick={setCampus} />
       </Shell>
     )
@@ -71,6 +73,18 @@ export default function ScheduleScreen() {
     setBrowse(null)
     setPicks(picks.filter((p) => p.c !== course))
   }
+  const addCourse = (key) => {
+    setFillFailed(null)
+    setFreeCourses([...freeCourses, key])
+    setActive(key)
+  }
+  const removeCourse = (key) => {
+    setFillFailed(null)
+    setBrowse(null)
+    setFreeCourses(freeCourses.filter((c) => c !== key))
+    setPicks(picks.filter((p) => p.c !== key))
+    setActive(null)
+  }
   const showOption = (index) => {
     setBrowse({ ...browse, index })
     setPicks(browse.options[index].sections)
@@ -86,9 +100,10 @@ export default function ScheduleScreen() {
     // ليش؟ نجرب بدون اختياراته: لو حتى كذا ما فيه جدول، المشكلة في المواد نفسها مو في اختياره.
     const all = buildSchedules({ courses, sections: data.sections, campus, filters: { openOnly }, limit: 1 })
     const names = (keys) => keys.map((c) => `«${courseName(c)}»`).join('، ')
+    const mine = free ? 'موادك' : 'خطتك'
     if (all.total > 0) setFillFailed('الشعب اللي اخترتها تسكّر على باقي المواد. جرّب تغيّر شعبة وحدة منها.')
-    else if (all.alwaysClash.length) setFillFailed(`${all.alwaysClash.map(([a, b]) => `«${courseName(a)}» و«${courseName(b)}»`).join('، ')}: كل شعبهم بنفس الوقت في مقرك. لازم تشيل وحدة منهم من خطتك.`)
-    else if (all.dropToFit.length) setFillFailed(`موادك كلها ما تجتمع في جدول واحد. لو شلت وحدة من هذي من خطتك يطلع لك جدول: ${names(all.dropToFit)}.`)
+    else if (all.alwaysClash.length) setFillFailed(`${all.alwaysClash.map(([a, b]) => `«${courseName(a)}» و«${courseName(b)}»`).join('، ')}: كل شعبهم بنفس الوقت في مقرك. لازم تشيل وحدة منهم من ${mine}.`)
+    else if (all.dropToFit.length) setFillFailed(`موادك كلها ما تجتمع في جدول واحد. لو شلت وحدة من هذي من ${mine} يطلع لك جدول: ${names(all.dropToFit)}.`)
     else setFillFailed('ما لقينا جدول يجمع موادك كلها في مقرك.')
   }
 
@@ -96,19 +111,26 @@ export default function ScheduleScreen() {
   const pickedOf = (course) => picks.find((p) => p.c === course)
   const left = courses.filter((c) => !pickedOf(c))
   const hours = picks.reduce((sum, p) => sum + courseHours(p.c), 0)
+  const allHours = courses.reduce((sum, c) => sum + courseHours(c), 0)
   const clashes = examClashes(picks)
   const lastEnd = Math.max(0, ...picks.flatMap(meetingsOf).filter((m) => !m.online).map((m) => m.end))
 
   return (
-    <Shell>
+    <Shell free={free}>
       <div className="stack" style={{ gap: 0 }}>
-        <h1 className="title">اختر شعبك</h1>
+        <h1 className="title">{free ? 'اختر موادك وشعبها' : 'اختر شعبك'}</h1>
         <span className="caption muted">{data.campuses[campus]} · {ar(data.termName)}</span>
         <button type="button" className="link caption muted" onClick={() => setCampus(null)}>غيّر المقر</button>
       </div>
 
+      {free && <CourseSearch sections={data.sections} campus={campus} added={courses} onAdd={addCourse} />}
+      {free && courses.length === 0 && <p className="caption muted">دوّر على موادك وضيفها، وبعدها اختر شعبة كل مادة.</p>}
+      {free && allHours > MAX_HOURS && (
+        <p className="caption warn" role="status">موادك {hoursCount(allHours)}، والحد {hoursCount(MAX_HOURS)} بالترم.</p>
+      )}
+
       {/* المواد: زر لكل مادة، وعليه ✓ لو اخترت شعبتها */}
-      <div className="course-tabs" role="tablist" aria-label="مواد خطتك">
+      {courses.length > 0 && <div className="course-tabs" role="tablist" aria-label={free ? 'موادك' : 'مواد خطتك'}>
         {courses.map((c) => {
           const p = pickedOf(c)
           return (
@@ -118,7 +140,7 @@ export default function ScheduleScreen() {
             </button>
           )
         })}
-      </div>
+      </div>}
 
       {active && (
         <section className="card card--flush" aria-label={`شعب ${courseName(active)}`}>
@@ -126,6 +148,9 @@ export default function ScheduleScreen() {
             <span className="bold">{courseName(active)}</span>
             <span className="row__end caption muted">{hoursCount(courseHours(active))}</span>
           </div>
+          {free && (
+            <button type="button" className="link caption muted" style={{ paddingInline: 'var(--space-2)', alignSelf: 'flex-start' }} onClick={() => removeCourse(active)}>شيل المادة</button>
+          )}
           <label className="consent" style={{ paddingInline: 'var(--space-2)' }}>
             <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} />
             <span>بس الشعب اللي فيها مقاعد</span>
@@ -176,11 +201,11 @@ export default function ScheduleScreen() {
       {browse && <BrowseBar browse={browse} onShow={showOption} />}
 
       {/* ملخص الجدول */}
-      <div className="tt-summary" role="status">
+      {courses.length > 0 && <div className="tt-summary" role="status">
         <span>{ar(picks.length)} من {coursesCount(courses.length)}</span>
         <span>{hoursCount(hours)}</span>
         {lastEnd > 0 && <span>آخر محاضرة تخلص {formatTime(lastEnd)}</span>}
-      </div>
+      </div>}
 
       <Timetable sections={picks} />
 
@@ -231,18 +256,78 @@ function gapText(minutes) {
   return `فراغ ${ar(hours)} ساعة`
 }
 
-function Shell({ children }) {
+// مواد خطته للترم الجاي (لما رفع ملفاته).
+const planCourses = (plan) => [...plan.late, ...plan.eligible, ...plan.electives].map((c) => c.key)
+
+// البحث في «بدون ملفات»: بس مواد خطة نظم المعلومات والمتطلبات الجامعية (اللي نعرف أسماءها).
+const knownName = (key) => (COURSES[key] || UNIVERSITY_COURSES[key] ? courseName(key) : null)
+
+function CourseSearch({ sections, campus, added, onAdd }) {
+  const [query, setQuery] = useState('')
+  const results = searchCourses({ query, sections, campus, nameOf: knownName, exclude: added })
+  return (
+    <div className="stack" style={{ gap: 'var(--space-1)' }}>
+      <div className="field">
+        <label htmlFor="course-search">دوّر على مادة</label>
+        <input id="course-search" type="search" value={query} placeholder="اسم المادة أو رمزها، مثل «قواعد» أو «نال 1220»" autoComplete="off" onChange={(e) => setQuery(e.target.value)} />
+      </div>
+      {query.trim() && (
+        <div className="card card--flush" aria-live="polite">
+          {results.length === 0 && <p className="caption muted" style={{ padding: 'var(--space-2)' }}>ما لقينا مادة بهالاسم لها شعب في مقرك.</p>}
+          {results.map((c) => (
+            <button key={c.key} type="button" className="row row--pad row--inset search-row" onClick={() => { onAdd(c.key); setQuery('') }}>
+              <span className="row__main">
+                <span className="semibold">{c.name}</span>
+                <span className="caption muted">{courseCode(c.key)} · {hoursCount(courseHours(c.key))}</span>
+              </span>
+              <span className="row__end search-row__add semibold">+ ضيف</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// المواد اللي ضافها في «بدون ملفات»: تنحفظ في جهازه (لكل ترم).
+function useFreeCourses(term) {
+  const key = term ? `ershodani.freeCourses.${term}` : null
+  const [list, setList] = useState([])
+  useEffect(() => {
+    if (!key) return
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) ?? '[]')
+      setList(Array.isArray(saved) ? saved.filter((c) => typeof c === 'string') : [])
+    } catch {
+      setList([])
+    }
+  }, [key])
+  const save = (next) => {
+    setList(next)
+    try {
+      if (key) localStorage.setItem(key, JSON.stringify(next))
+    } catch {
+      // المتصفح ما سمح: تبقى لين يسكّر الصفحة
+    }
+  }
+  return [list, save]
+}
+
+function Shell({ free, children }) {
+  const { hasRecord } = useStudent()
+  // بدون ملفات: يرجع للرفع (الرئيسية تحتاج ملفاته).
+  const back = !free || hasRecord ? { to: '/home', label: 'رجوع للرئيسية' } : { to: '/upload', label: 'رجوع' }
   return (
     <main className="screen" style={{ gap: 'var(--space-2)' }}>
-      <BackHeader to="/home" label="رجوع للرئيسية"><span className="muted">رتّب جدولك</span></BackHeader>
+      <BackHeader to={back.to} label={back.label}><span className="muted">رتّب جدولك</span></BackHeader>
       {children}
     </main>
   )
 }
 
 // اختياراته تنحفظ في المتصفح (لكل ترم ومقر)، عشان لو طلع ورجع يلقاها.
-function usePicks(term, campus, sections) {
-  const key = term && campus ? `ershodani.picks.${term}.${campus}` : null
+function usePicks(term, campus, sections, free) {
+  const key = term && campus ? `ershodani.picks.${free ? 'free.' : ''}${term}.${campus}` : null
   const [crns, setCrns] = useState([])
   useEffect(() => {
     if (!key) return

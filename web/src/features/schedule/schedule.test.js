@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { meetingsText } from './sectionsShared.jsx'
-import { buildSchedules, clashWith, examClashes, fillSchedule, formatTime, PRAYER_BREAKS, meetingsOf, passesFilters, scoreSchedule, sectionsConflict, toMinutes } from './schedule.js'
+import { buildSchedules, clashWith, examClashes, fillSchedule, formatTime, PRAYER_BREAKS, meetingsOf, passesFilters, scoreSchedule, searchCourses, sectionsConflict, toMinutes } from './schedule.js'
 
 // شعب مخترعة بنفس شكل الملف. الأيام: ٠ الأحد … ٤ الخميس.
 const sec = (c, s, m, extra = {}) => ({ c, crn: `${c}-${s}`, s, g: 'm', seats: 5, max: 30, t: null, m, ...extra })
@@ -186,5 +186,37 @@ describe('prayer breaks', () => {
       ['١٢:٠٠ م', '١:٠٠ م'],
       ['٣:١٠ م', '٣:٤٥ م'],
     ])
+  })
+})
+
+describe('searchCourses (رتّب جدولك بدون ملفات)', () => {
+  const sections = [
+    { c: 'نال 1220', g: 'm' },
+    { c: 'نال 1220', g: 'm' },
+    { c: 'احص 1001', g: 'm' },
+    { c: 'عال 1322', g: 'f' },
+    { c: 'ترخ 1001', g: 'm' },
+  ]
+  const names = { 'نال 1220': 'مقدمة في قواعد البيانات', 'احص 1001': 'أساسيات الإحصاء', 'عال 1322': 'أنظمة التشغيل' }
+  const nameOf = (key) => names[key] ?? null
+  const search = (query, extra = {}) => searchCourses({ query, sections, campus: 'm', nameOf, ...extra }).map((c) => c.key)
+
+  it('finds a course by part of its name, ignoring hamza', () => {
+    expect(search('قواعد')).toEqual(['نال 1220'])
+    expect(search('اساسيات')).toEqual(['احص 1001'])
+  })
+  it('finds a course by its code, with or without the space and in Arabic digits', () => {
+    expect(search('نال 1220')).toEqual(['نال 1220'])
+    expect(search('نال١٢٢٠')).toEqual(['نال 1220'])
+    expect(search('1001')).toEqual(['احص 1001'])
+  })
+  it('only lists courses with sections in the campus, with a known name, once each', () => {
+    expect(search('التشغيل')).toEqual([])
+    expect(search('ترخ')).toEqual([])
+    expect(search('ن')).toEqual(['نال 1220'])
+  })
+  it('skips courses already added, and an empty search finds nothing', () => {
+    expect(search('قواعد', { exclude: ['نال 1220'] })).toEqual([])
+    expect(search('   ')).toEqual([])
   })
 })

@@ -1139,3 +1139,22 @@ button {
 .chevron--open {
   transform: rotate(180deg);
 }
+
+/* «رتّب جدولك بدون ملفات»: نتيجة البحث زر بعرض الكرت */
+.search-row {
+  width: 100%;
+  background: none;
+  border-inline: 0;
+  border-block-start: 0;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.search-row:last-child {
+  border-block-end: 0;
+}
+.search-row__add {
+  color: var(--color-accent);
+  flex-shrink: 0;
+}

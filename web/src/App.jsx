@@ -28,6 +28,8 @@ export default function App() {
           <Route path="/privacy" element={<PrivacyScreen />} />
           <Route path="/welcome" element={<WelcomeScreen />} />
           <Route path="/upload" element={<UploadScreen />} />
+          {/* يرتب جدوله بدون ما يرفع ملفاته */}
+          <Route path="/schedule/free" element={<ScheduleScreen free />} />
           {/* صفحة التجربة: على جهازك بس (npm run dev)، ما تطلع في الموقع المنشور. */}
           {import.meta.env.DEV && <Route path="/states" element={<StatesScreen />} />}
           {/* هذي تحتاج إن الطالب رفع ملفاته */}

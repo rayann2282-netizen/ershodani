@@ -106,7 +106,7 @@ No environment variables are needed.
 
 ## Data rules
 - Everything is saved on the device in one `localStorage` key, `ershodani.progress.v1`: `markedPassed`, `chosenElectives`, `load`, `removed`, `current` (courses ticked in «وش تدرس هالترم؟», treated as م), `dropping` (treated as ع), `gpaInputs`, and `record` (the course list read from the two files). `cleanProgress` checks the shape on every read and write. A new upload resets `current` and `dropping`.
-- Other small keys start with `ershodani.` (campus, picked sections, welcomed). «امسح بياناتي من هالجهاز» in the menu erases all of them.
+- Other small keys start with `ershodani.` (campus, picked sections, courses added in «رتّب جدولك بدون ملفات» at `/schedule/free`, welcomed). «امسح بياناتي من هالجهاز» in the menu erases all of them.
 - If a backend is ever added again, schema changes go only through new numbered files in `supabase/migrations/`, with Row Level Security on every table.
 - Never store the PDFs, the full name, the student ID or the birth year. Computed results (late, locked, total hours, required GPA) are never stored.
 

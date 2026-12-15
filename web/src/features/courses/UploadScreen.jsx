@@ -160,6 +160,7 @@ export default function UploadScreen() {
         <Slot number="١" title={REPORT} status={copy.slots[0][0]} note={copy.slots[0][1]} />
         <Slot number="٢" title={TRANSCRIPT} status={copy.slots[1][0]} note={copy.slots[1][1]} />
         <Link to="/privacy" className="link muted">🔒 ملفاتك ما تطلع من جوالك. وش نحفظ؟</Link>
+        <Link to="/schedule/free" className="link">🗓️ بس أبي أرتب جدولي (بدون ملفات)</Link>
       </div>
 
       {/* وين ألقى الملفين؟ رابط الخدمات الذاتية + شرح لكل ملف. ما نعرضه وقت القراءة. */}

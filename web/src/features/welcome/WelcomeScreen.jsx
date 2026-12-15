@@ -37,6 +37,7 @@ export default function WelcomeScreen() {
 
       <div className="footer">
         <Link to="/upload" className="btn btn--primary" onClick={markWelcomed}>يلا نبدأ</Link>
+        <Link to="/schedule/free" className="btn btn--text" onClick={markWelcomed}>بس أبي أرتب جدولي (بدون ملفات)</Link>
       </div>
     </main>
   )
