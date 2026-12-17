@@ -4,7 +4,7 @@ import { BackHeader } from '../../components/BackHeader.jsx'
 import { useStudent } from '../courses/StudentContext.jsx'
 import { buildPlan } from '../courses/plan.js'
 import { requiredGpa, encouragement, GPA_MAX } from './gpa.js'
-import { ar, parseNumber } from '../../lib/format.js'
+import { ar, hoursCount, parseNumber } from '../../lib/format.js'
 
 const STEP = 0.25
 
@@ -53,7 +53,7 @@ export default function GpaScreen() {
   const note = !valid
     ? 'صحّح الأرقام اللي تحت عشان نحسب لك.'
     : {
-        ok: `عشان يصير معدلك ${ar(target, 2)} بعد هالترم، لازم تجيب ${ar(result.required ?? 0, 2)} أو أكثر في الـ ${ar(planned)} ساعة.`,
+        ok: `عشان يصير معدلك ${ar(target, 2)} بعد هالترم، لازم تجيب ${ar(result.required ?? 0, 2)} أو أكثر في ${hoursCount(planned)}.`,
         done: 'هدفك محقق أصلاً. أي معدل هالترم يخليك فوقه.',
         impossible: `حتى لو جبت ٥ كاملة هالترم، أعلى معدل توصله ${ar(result.maxReach, 2)}. نزّل هدفك أو وزّعه على ترمين.`,
       }[result.status]

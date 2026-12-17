@@ -10,18 +10,22 @@ import { ar } from '../../lib/format.js'
 //   الأيام: ٠ الأحد … ٤ الخميس. «عن بعد» = القاعة مكتوب فيها «عن بعد» في الخدمات الذاتية.
 
 export const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس']
-const MAX_FOUND = 5000 // نوقف البحث بعد هالعدد من الجداول الصحيحة، عشان الجوال ما يعلق
-const MAX_STEPS = 200000 // ونوقف لو جربنا تركيبات كثيرة مرة
+const MAX_FOUND = 5000 // نحتفظ بأحسن هالعدد من الجداول بس، عشان ذاكرة الجوال
+const MAX_STEPS = 200000 // ونوقف لو جربنا تركيبات كثيرة مرة، عشان الجوال ما يعلق
 
 // «0825» ← دقايق من بداية اليوم (٥٠٥).
 export const toMinutes = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(2, 4))
 
-// مواعيد الشعبة مفرودة: موعد لكل يوم.
+// مواعيد الشعبة مفرودة: موعد لكل يوم. نحفظها أول مرة نحسبها (cache)، لأن البحث يسألها آلاف المرات.
+const meetingsCache = new WeakMap()
 export function meetingsOf(section) {
+  const cached = meetingsCache.get(section)
+  if (cached) return cached
   const out = []
   for (const [days, begin, end, online] of section.m ?? []) {
     for (const day of days) out.push({ day, start: toMinutes(begin), end: toMinutes(end), online: online === 1 })
   }
+  meetingsCache.set(section, out)
   return out
 }
 
@@ -92,33 +96,51 @@ export function buildSchedules({ courses, sections, campus, filters = {}, limit 
 
   // نبدأ بالمادة اللي شعبها أقل: يقل البحث كثير (اسمه backtracking: نرجع خطوة أول ما نلقى تعارض).
   options.sort((a, b) => a.sections.length - b.sections.length)
-  const found = []
+  // ندوّر على كل التركيبات (لين حد MAX_STEPS)، ونحتفظ بأحسن MAX_FOUND منها.
+  // قبل كنا نوقف عند أول ٥٠٠٠، فأحياناً الجدول الأحسن ما يكون بينها.
+  // واختصار (اسمه pruning): لو امتلت القائمة، أي جدول أيامه أكثر من أسوأ جدول فيها ما نكمّل فيه،
+  // لأن الأيام بس تزيد كل ما أضفنا مادة.
+  let found = []
+  let total = 0
   let steps = 0
+  let maxDays = Infinity // أكثر عدد أيام نقبله (يتحدد أول ما تمتلي القائمة)
   const picked = []
+  const dayUse = [0, 0, 0, 0, 0] // كم محاضرة حضورية في كل يوم من اللي اخترناه
+  const daysNow = () => dayUse.filter((n) => n > 0).length
+  const keepBest = () => {
+    found = found.sort(byComfort).slice(0, MAX_FOUND)
+    if (found.length === MAX_FOUND) maxDays = found[MAX_FOUND - 1].days.length
+  }
+  const inPerson = (s) => meetingsOf(s).filter((m) => !m.online && m.day >= 0 && m.day < 5)
   function search(i) {
-    if (found.length >= MAX_FOUND || steps >= MAX_STEPS) return
+    if (steps >= MAX_STEPS || (_inner && total > 0)) return // «لو شلت مادة» يكفيه جدول واحد
     if (i === options.length) {
-      found.push([...picked])
+      total++
+      found.push({ sections: [...picked], ...scoreSchedule(picked) })
+      if (found.length >= MAX_FOUND * 2) keepBest()
       return
     }
     for (const s of options[i].sections) {
       steps++
       if (picked.some((p) => sectionsConflict(p, s))) continue
-      picked.push(s)
-      search(i + 1)
-      picked.pop()
+      const ms = inPerson(s)
+      for (const m of ms) dayUse[m.day]++
+      if (daysNow() <= maxDays) {
+        picked.push(s)
+        search(i + 1)
+        picked.pop()
+      }
+      for (const m of ms) dayUse[m.day]--
     }
   }
   if (options.length > 0 && blocked.length === 0) search(0)
+  keepBest()
 
-  const schedules = found
-    .map((list) => ({ sections: list, ...scoreSchedule(list) }))
-    .sort(byComfort)
-    .slice(0, limit)
+  const schedules = found.slice(0, limit)
 
   // لو ما لقينا ولا جدول: وش المادتين اللي كل شعبهم تتعارض؟ عشان نقول للطالب وش يشيل.
   const alwaysClash = []
-  if (found.length === 0) {
+  if (total === 0) {
     for (let i = 0; i < options.length; i++) {
       for (let j = i + 1; j < options.length; j++) {
         if (options[i].sections.every((a) => options[j].sections.every((b) => sectionsConflict(a, b)))) alwaysClash.push([options[i].course, options[j].course])
@@ -128,14 +150,14 @@ export function buildSchedules({ courses, sections, campus, filters = {}, limit 
 
   // ولو ما فيه مادتين بعينهم (التعارض بين ٣ أو أكثر): أي مادة لو شالها يطلع له جداول؟
   const dropToFit = []
-  if (found.length === 0 && alwaysClash.length === 0 && blocked.length === 0 && courses.length > 1 && !_inner) {
+  if (total === 0 && alwaysClash.length === 0 && blocked.length === 0 && courses.length > 1 && !_inner) {
     for (const course of courses) {
       const rest = buildSchedules({ courses: courses.filter((c) => c !== course), sections, campus, filters, limit: 1, _inner: true })
       if (rest.total > 0) dropToFit.push(course)
     }
   }
 
-  return { schedules, total: found.length, capped: found.length >= MAX_FOUND || steps >= MAX_STEPS, missing, blocked, alwaysClash, dropToFit }
+  return { schedules, total, capped: steps >= MAX_STEPS, missing, blocked, alwaysClash, dropToFit }
 }
 
 // «1325» ← «١:٢٥ م»

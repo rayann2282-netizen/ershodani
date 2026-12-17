@@ -116,6 +116,20 @@ describe('buildSchedules', () => {
     expect(r.dropToFit).toEqual(['P', 'Q', 'R'])
   })
 
+  it('finds the best schedule even when there are thousands of others', () => {
+    // ٤ مواد × ١٠ شعب = ١٠٠٠٠ جدول. الأحسن (يوم واحد) هو آخر تركيبة: كل مادة شعبتها الأخيرة يوم الأحد،
+    // وباقي الشعب ٤ أيام.
+    // قبل كنا نوقف عند أول ٥٠٠٠ جدول، فما نلقاه.
+    const many = []
+    for (const [k, course] of ['أ 1', 'ب 2', 'ج 3', 'د 4'].entries()) {
+      const hour = String(8 + 2 * k).padStart(2, '0')
+      for (let i = 0; i < 10; i++) many.push({ c: course, crn: `${k}-${i}`, s: String(i), g: 'm', m: [[i === 9 ? [0] : [1, 2, 3, 4], `${hour}00`, `${hour}50`, 0]] })
+    }
+    const best = buildSchedules({ courses: ['أ 1', 'ب 2', 'ج 3', 'د 4'], sections: many, campus: 'm', limit: 1 }).schedules[0]
+    expect(best.days).toEqual([0])
+    expect(best.sections.map((s) => s.s)).toEqual(['9', '9', '9', '9'])
+  })
+
   it('stays fast with many sections', () => {
     const many = []
     for (const c of ['A', 'B', 'C', 'D', 'E', 'F']) for (let i = 0; i < 12; i++) many.push(sec(c, String(i), [[[i % 5], String(800 + i * 100).padStart(4, '0'), String(850 + i * 100).padStart(4, '0')]]))

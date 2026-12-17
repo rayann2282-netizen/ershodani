@@ -93,7 +93,7 @@ export default function PlanScreen() {
   // نسخة نصية من الخطة، لو الصورة ما زبطت.
   async function copyAsText() {
     const lines = [...plan.late, ...plan.eligible, ...plan.electives].map((c) => `${courseName(c.key)} (${courseCode(c.key)}) · ${hoursShort(c.hours)}`)
-    await navigator.clipboard?.writeText(['خطتي للترم الجاي', ...lines, `المجموع: ${ar(plan.totalHours)} ساعة`].join('\n'))
+    await navigator.clipboard?.writeText(['خطتي للترم الجاي', ...lines, `المجموع: ${hoursCount(plan.totalHours)}`].join('\n'))
     setSave('idle')
   }
 
@@ -278,7 +278,7 @@ export default function PlanScreen() {
           <>
             {plan.deferSuggestion && (
               <button type="button" className="btn btn--primary" onClick={() => setDeferred([...deferred, plan.deferSuggestion])}>
-                أجّلها · تصير {ar(plan.totalHours - courseHoursOf(plan, plan.deferSuggestion))} ساعة
+                أجّلها · تصير {hoursCount(plan.totalHours - courseHoursOf(plan, plan.deferSuggestion))}
               </button>
             )}
             {/* يروح لـ«أضف مادة» ويشيل اللي يبيه من هناك. لو ما اختار متطلبات، ما فيه شي يشيله بيده. */}

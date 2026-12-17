@@ -248,12 +248,12 @@ function BrowseBar({ browse, onShow }) {
   )
 }
 
-// فراغ بين المحاضرات في الأسبوع كله: «بدون فراغ» / «فراغ ٤٥ دقيقة» / «فراغ ٢٫٥ ساعة»
+// فراغ بين المحاضرات في الأسبوع كله: «بدون فراغ» / «فراغ ٤٥ دقيقة» / «فراغ ٣ ساعات» / «فراغ ٢٫٥ ساعة»
 function gapText(minutes) {
   if (minutes === 0) return 'بدون فراغ'
   if (minutes < 60) return `فراغ ${ar(minutes)} دقيقة`
   const hours = Math.round(minutes / 30) / 2
-  return `فراغ ${ar(hours)} ساعة`
+  return `فراغ ${Number.isInteger(hours) ? hoursCount(hours) : `${ar(hours)} ساعة`}`
 }
 
 // مواد خطته للترم الجاي (لما رفع ملفاته).

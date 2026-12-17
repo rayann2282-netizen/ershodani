@@ -5,7 +5,7 @@ import { CheckIcon } from '../../components/Icons.jsx'
 import { useStudent } from './StudentContext.jsx'
 import { buildPlan, openGroups, otherPlanCourses, unmetPrereqs } from './plan.js'
 import { courseHours, courseName, MAX_HOURS, UNIVERSITY_COURSE_HOURS } from '../../data/studyPlan.js'
-import { ar, courseCode, coursesCount } from '../../lib/format.js'
+import { ar, courseCode, coursesCount, hoursCount } from '../../lib/format.js'
 
 // الحالات: ?state=full (وصل الحد) | empty (كمّل كل الأقسام)
 const FULL_PICKS = ['ذاع 1001', 'دار 1001']
@@ -50,7 +50,7 @@ export default function ElectivesScreen() {
         <BackHeader to="/plan" label="رجوع لخطتك"><span className="muted">خطتك</span></BackHeader>
         <div className="stack stack--2 grow" style={{ justifyContent: 'center' }}>
           <h1 className="display">ما باقي شي تضيفه</h1>
-          <p className="muted">كمّلت متطلباتك، ومواد خطتك المتاحة كلها في خطتك. خطتك تبقى {ar(basePlan.totalHours)} ساعة، وهذا تحت الحد وما يأخرك عن التخرج.</p>
+          <p className="muted">كمّلت متطلباتك، ومواد خطتك المتاحة كلها في خطتك. خطتك تبقى {hoursCount(basePlan.totalHours)}، وهذا تحت الحد وما يأخرك عن التخرج.</p>
         </div>
         <Link to="/plan" className="btn btn--primary">ارجع لخطتي</Link>
       </main>
