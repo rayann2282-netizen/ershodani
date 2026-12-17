@@ -5,7 +5,14 @@ import { CheckIcon, ChevronDownIcon } from '../../components/Icons.jsx'
 import { useStudent } from './StudentContext.jsx'
 import { gradeStatus } from './plan.js'
 import { courseName, EQUIVALENTS } from '../../data/studyPlan.js'
-import { ar, courseCode, coursesCount } from '../../lib/format.js'
+import { ar, courseCode, coursesCount, hoursCount } from '../../lib/format.js'
+import { displayName } from '../upload/normalize.js'
+
+// «٣ مواد باقية لترمك الجاي»، ولو خلّص كل شي: «ما باقي عليك مواد».
+function leftLabel(student) {
+  const left = student.currentLevel.courses.length + student.mandatoryUniversity.length
+  return left > 0 ? `${coursesCount(left)} باقية لترمك الجاي` : 'ما باقي عليك مواد'
+}
 
 const REASON = { failed: 'لم تتجاوزها', withdrawn: 'حذفتها' }
 
@@ -38,7 +45,7 @@ export default function ConfirmScreen() {
             <p className="muted">ما لقينا ولا مادة خالصة في سجلك. في أول ترم، الجامعة تسجّل لك مواد المستوى الأول تلقائياً، فما تحتاج تسوي شي الحين. ارجع لنا قبل تسجيل الترم الثاني.</p>
           </div>
           <FileChecks
-            name={`${coursesCount(student.currentLevel.courses.length + student.mandatoryUniversity.length)} باقية لترمك الجاي`}
+            name={leftLabel(student)}
             transcriptNote="ما فيه درجات للحين"
           />
           <div className="grow">
@@ -57,14 +64,14 @@ export default function ConfirmScreen() {
             <p className="muted">قرينا الملفين. راجعها بسرعة قبل ما نرتب خطتك.</p>
           </div>
           <FileChecks
-            name={student.fullName ?? `${coursesCount(student.currentLevel.courses.length + student.mandatoryUniversity.length)} باقية لترمك الجاي`}
+            name={student.fullName ?? leftLabel(student)}
             transcriptNote={student.summary.cumulativeGpa === null ? 'ما فيه معدل للحين' : `المعدل ${ar(student.summary.cumulativeGpa, 2)} من ٥`}
           />
 
           <div className="grow stack stack--2">
             <button type="button" className="btn btn--secondary" aria-expanded={showPassed} aria-controls="passed-list" onClick={() => setShowPassed(!showPassed)} style={{ justifyContent: 'flex-start', paddingInline: 'var(--space-2)', border: 0, background: 'var(--color-surface)', height: 'var(--size-button)' }}>
               <span className="bold">خلصتها</span>
-              <span className="muted" style={{ fontWeight: 400 }}>{coursesCount(passedCount)} · {ar(student.summary.earnedHours)} ساعة</span>
+              <span className="muted" style={{ fontWeight: 400 }}>{coursesCount(passedCount)} · {hoursCount(student.summary.earnedHours)}</span>
               <span className="row__end" style={{ display: 'flex', transform: showPassed ? 'rotate(180deg)' : undefined }}><ChevronDownIcon /></span>
             </button>
 
@@ -74,7 +81,7 @@ export default function ConfirmScreen() {
                 {passed.map((t) => (
                   <div key={t.course} className="row row--pad" style={{ paddingInline: 'var(--space-2)' }}>
                     <span className="row__main">
-                      <span>{t.name ?? courseName(EQUIVALENTS[t.course] ?? t.course)}</span>
+                      <span>{displayName(t.name ?? courseName(EQUIVALENTS[t.course] ?? t.course))}</span>
                       <span className="caption muted">{courseCode(t.course)}</span>
                     </span>
                     <span className="row__end caption muted">{t.grade}</span>
@@ -92,7 +99,7 @@ export default function ConfirmScreen() {
                 {notPassed.map((t) => (
                   <div key={t.course} className="row row--pad" style={{ paddingInline: 'var(--space-2)', borderBlockEnd: 0 }}>
                     <span className="row__main">
-                      <span>{t.name ?? courseName(t.course)}</span>
+                      <span>{displayName(t.name ?? courseName(t.course))}</span>
                       <span className="caption muted">{courseCode(t.course)} · {REASON[gradeStatus(t.grade)]} ({t.grade})</span>
                     </span>
                     <button type="button" className="btn btn--secondary btn--small row__end" style={{ color: 'var(--color-text)' }} onClick={() => markAsPassed(t.course)}>لا، خلصتها</button>

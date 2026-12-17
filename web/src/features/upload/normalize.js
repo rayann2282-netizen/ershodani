@@ -14,6 +14,9 @@ export function cleanText(text) {
     .trim()
 }
 
+// للعرض: اسم المادة بأرقام عربية، مثل باقي الموقع («تراكيب محددة 1» ← «تراكيب محددة ١»).
+export const displayName = (text) => text.replace(/[0-9]/g, (d) => ARABIC_INDIC[d])
+
 // للمقارنة بس: نشيل الهمزات عشان «قرا» في الكشف = «قرأ» في الخطة.
 const loose = (text) => cleanText(text).replace(/[أإآ]/g, 'ا').replace(/\s/g, '')
 

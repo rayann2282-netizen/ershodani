@@ -121,6 +121,35 @@ describe('parseTranscript — a transferred student', () => {
   })
 })
 
+describe('parseTranscript — failed courses and a round GPA', () => {
+  // مخترع: سجّل ١٢ ساعة، رسب في ٤ منها، فالمكتسبة ٨. ومعدله ٣٫٠٠ بالضبط.
+  const pages = [
+    {
+      items: [
+        item('- - ﺍﻟﻔﺼﻞ ﺍﻟﺪﺭﺍﺳﻲ ﺍﻷﻭﻝ ١٤٤٧ ﻫـ - ﺍﻧﺘﻈﺎﻡ - ﻧﻈﻢ ﺍﻟﻤﻌﻠﻮﻣﺎﺕ- -', 610, 473),
+        item('ﺭﻳﺾ١١١٢', 765, 437), item('ﺣﺴﺎﺏ ﺍﻟﺘﻔﺎﺿﻞ ١', 650, 437), item('٤', 578, 437), item('٤', 526, 437), item('ﻫـ', 480, 438),
+        item('ﻋﺎﻝ١١١١', 765, 423), item('ﺃﺳﺎﺳﻴﺎﺕ ﺍﻟﺤﻮﺳﺒﺔ', 650, 423), item('٨', 578, 423), item('٣٢', 526, 423), item('ﺏ', 480, 424),
+        item('ﺍﻟﺘﺮﺍﻛﻤﻲ', 758, 338), item('١٢', 692, 338), item('٨', 659, 338), item('٨', 626, 338), item('٣٦٫٠٠', 538, 339), item('٣٫٠٠', 482, 338),
+        item('- - ﺍﻟﻔﺼﻞ ﺍﻟﺪﺭﺍﺳﻲ ﺍﻟﺜﺎﻧﻲ ١٤٤٧ ﻫـ - ﺍﻧﺘﻈﺎﻡ - ﻧﻈﻢ ﺍﻟﻤﻌﻠﻮﻣﺎﺕ- -', 204, 473), item('ﺃ', 77, 473),
+      ],
+    },
+  ]
+  const { summary } = parseTranscript(pages)
+
+  it('keeps Arabic digits in course names, like the rest of the site', () => {
+    expect(parseTranscript(pages).transcript.find((t) => t.course === 'ريض 1112').name).toBe('حساب التفاضل ١')
+  })
+
+  it('counts the earned hours, not the registered ones', () => {
+    expect(summary.earnedHours).toBe(8)
+  })
+
+  it('reads a GPA of exactly 3.00', () => {
+    expect(summary.cumulativeGpa).toBe(3)
+    expect(summary.gpaHours).toBe(12)
+  })
+})
+
 describe('parseTranscript — courses this term (no grade yet)', () => {
   // نفس السجل الوهمي، ومعه مادة يدرسها الطالب الحين (بدون تقدير)، وسطر فيه رمز بس (مو صف مادة).
   const pages = [

@@ -7,7 +7,7 @@
 // الساعات اللي داخلة في المعدل = النقاط ÷ المعدل. هي نفس الساعات المكتسبة عند أغلب الطلاب،
 // بس الطالب المحوّل عنده ساعات معادلة من جامعة ثانية: تنحسب من ساعاته، وما تدخل في المعدل.
 
-import { courseKey, splitGluedCode } from './normalize.js'
+import { courseKey, displayName, splitGluedCode } from './normalize.js'
 import { toRows, rowText } from './rows.js'
 import { gradeStatus } from '../courses/plan.js'
 
@@ -20,7 +20,7 @@ function courseNameIn(row) {
     .map((c) => c.text.trim())
     .filter((t) => /[ء-ي]{2}/.test(t) && !splitGluedCode(t) && !GRADES.includes(t.replace(/\s/g, '')))
     .sort((a, b) => b.length - a.length)[0]
-  return name ? name.slice(0, 120) : null
+  return name ? displayName(name.slice(0, 120)) : null
 }
 
 export function parseTranscript(pages) {
@@ -46,11 +46,16 @@ export function parseTranscript(pages) {
     }
 
     if (text.includes('التراكمي')) {
+      // الأرقام بترتيب الصف من اليمين: المسجلة · المجتازة · المكتسبة · النقاط · المعدل.
       const numbers = row.cells.map((c) => Number(c.text.replace('٫', '.').replace(',', '.'))).filter((n) => !Number.isNaN(n))
-      const gpa = numbers.find((n) => n <= 5 && !Number.isInteger(n)) ?? numbers.find((n) => n <= 5)
       const points = Math.max(...numbers)
-      const hours = numbers.filter((n) => Number.isInteger(n) && n !== points)
-      if (gpa !== undefined && (!best || points > best.points)) best = { gpa, points, earned: Math.max(...hours, 0) }
+      const pointsAt = numbers.indexOf(points)
+      // المعدل آخر رقم. لو كان رقم صحيح (مثل ٣٫٠٠) لازم ما نخلطه بالساعات.
+      const last = numbers[numbers.length - 1]
+      const gpa = pointsAt < numbers.length - 1 && last <= 5 ? last : numbers.find((n) => n <= 5 && !Number.isInteger(n))
+      // الساعات قبل النقاط. المكتسبة آخرها: المسجلة فيها ساعات المواد اللي رسب فيها.
+      const hours = numbers.slice(0, pointsAt).filter((n) => Number.isInteger(n))
+      if (gpa !== undefined && (!best || points > best.points)) best = { gpa, points, earned: hours.length ? hours[hours.length - 1] : 0 }
       continue
     }
 

@@ -5,7 +5,7 @@ import { CheckIcon } from '../../components/Icons.jsx'
 import { useStudent } from './StudentContext.jsx'
 import { currentTermOptions } from './plan.js'
 import { courseHours, courseName } from '../../data/studyPlan.js'
-import { ar, courseCode, coursesCount, hoursShort } from '../../lib/format.js'
+import { ar, courseCode, coursesCount, hoursCount, hoursShort } from '../../lib/format.js'
 
 // «وش تدرس هالترم؟»: الطالب ينزّل ملفاته والترم شغال، والملفات ما توضح وش يدرس الحين.
 // فيحددها بنفسه، والخطة تحسب إنه بينجح فيها وتبدأ من الترم اللي بعده.
@@ -50,7 +50,7 @@ export default function CurrentTermScreen() {
         <h1 className="title">وش تدرس هالترم؟</h1>
         <p className="muted">حدد المواد اللي مسجلها الحين، عشان نرتب لك الترم اللي بعده. بنحسب إنك بتنجح فيها.</p>
         <div className="caption" role="status">
-          {picked.length > 0 ? `${coursesCount(picked.length)} · ${ar(hours)} ساعة` : 'ما حددت شي للحين'}
+          {picked.length > 0 ? `${coursesCount(picked.length)} · ${hoursCount(hours)}` : 'ما حددت شي للحين'}
           {atMax && ' · وصلت الحد'}
         </div>
       </div>

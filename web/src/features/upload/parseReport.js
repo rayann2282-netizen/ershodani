@@ -2,7 +2,7 @@
 // الكشف مقسوم «مجموعات»: كل مجموعة تبدأ بسطر «وصف المجموعة <الاسم> [تجاوز … من المجموعة]»
 // وتحتها صفوف: رمز المقرر · رقمه · اسمه · الوحدات · حالته (مجتاز / غير مجتاز).
 
-import { courseKey } from './normalize.js'
+import { courseKey, displayName } from './normalize.js'
 import { toRows, rowText } from './rows.js'
 
 const ARABIC_COUNT = { 'واحد': 1, 'مقرر': 1, 'مقررين': 2, 'ساعتين': 2 }
@@ -55,7 +55,7 @@ export function parseReport(pages) {
       .map((c) => c.text)
       .filter((t) => t !== prefix.text && !/مجتاز/.test(t) && /[ء-ي]/.test(t))
       .sort((a, b) => b.length - a.length)[0]
-    current.courses.push({ key: courseKey(prefix.text, number.text), name: name ?? null, hours, status })
+    current.courses.push({ key: courseKey(prefix.text, number.text), name: name ? displayName(name) : null, hours, status })
   }
 
   return summarizeReport(groups)

@@ -6,7 +6,7 @@ import { CloseIcon, LockIcon } from '../../components/Icons.jsx'
 import { useStudent } from '../courses/StudentContext.jsx'
 import { dropImpact, progressSummary } from '../courses/plan.js'
 import { MIN_HOURS, courseHours, courseName } from '../../data/studyPlan.js'
-import { ar, courseCode, coursesCount, hoursShort } from '../../lib/format.js'
+import { ar, courseCode, coursesCount, hoursCount, hoursShort } from '../../lib/format.js'
 
 // الصفحة الرئيسية: نسبة إنجازه، والمواد اللي يدرسها هالترم (يقدر يجرب «لو حذفتها»)،
 // وتحتها قوائم: الخطة، رتّب جدولك، الشعب المتوفرة، المعدل.
@@ -45,7 +45,7 @@ export default function HomeScreen() {
           </div>
         </div>
         <span className="caption muted">
-          خلّصت {ar(progress.earned)} ساعة من تقريبًا {ar(progress.total)}
+          خلّصت {hoursCount(progress.earned)} من تقريبًا {ar(progress.total)}
           {progress.afterThisTerm > progress.percent && ` · لو نجحت في مواد هالترم توصل ${ar(progress.afterThisTerm)}٪`}
         </span>
       </section>
@@ -129,7 +129,7 @@ function DropSheet({ courseKey, impact, onCancel, onConfirm }) {
           {/* الجامعة ما تسمح بالانسحاب لو بتنزل ساعاته تحت ١٢. نحسبها من المواد اللي حددها. */}
           {impact.underMin && (
             <p className="warn semibold">
-              ترا بتصير ساعاتك هالترم {ar(impact.hoursLeft)} ساعة بس. الجامعة ما تسمح بالانسحاب من مادة لو بتنزل تحت {ar(MIN_HOURS)} ساعة.
+              ترا بتصير ساعاتك هالترم {hoursCount(impact.hoursLeft)} بس. الجامعة ما تسمح بالانسحاب من مادة لو بتنزل تحت {ar(MIN_HOURS)} ساعة.
             </p>
           )}
           {impact.delays ? (
