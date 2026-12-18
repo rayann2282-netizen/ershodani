@@ -57,7 +57,7 @@ export const COURSES = {
   'نال 1478': { name: 'مواضيع مختارة في تجربة المستخدم', hours: 3, level: null, type: 'elective', prereqs: ['نال 1241'] },
   'نال 1383': { name: 'أسس تقنية البلوكتشين', hours: 3, level: null, type: 'elective', prereqs: ['نال 1350'] },
   'نال 1484': { name: 'التمويل الرقمي', hours: 3, level: null, type: 'elective', prereqs: ['نال 1350'] },
-  'نال 1486': { name: 'إتقان تقنية البلوكتشين', hours: 3, level: null, type: 'elective', prereqs: ['نال 1383'] },
+  'نال 1486': { name: 'إتقان تقنية البلوكتشين', hours: 3, level: null, type: 'elective', prereqs: ['نال 1350'] }, // ملف القبول ١٤٤٨: الفنتك (مو أسس البلوكتشين)
   'نال 1488': { name: 'مواضيع مختارة في التقنية المالية', hours: 3, level: null, type: 'elective', prereqs: ['نال 1350'] },
   'نال 1362': { name: 'أسس الاستراتيجيات الرقمية', hours: 3, level: null, type: 'elective', prereqs: ['عال 1322'] },
   'نال 1464': { name: 'أسس التحول الرقمي', hours: 3, level: null, type: 'elective', prereqs: ['عال 1322'] },

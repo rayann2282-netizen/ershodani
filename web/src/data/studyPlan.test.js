@@ -23,7 +23,7 @@ describe('studyPlan.js', () => {
       expect(c.prereqs.length, key).toBeGreaterThan(0)
     }
     expect(COURSES['نال 1470'].prereqs).toEqual(['نال 1341']) // الحوسبة السحابية ← البنية التحتية
-    expect(COURSES['نال 1486'].prereqs).toEqual(['نال 1383']) // إتقان البلوكتشين ← أسسها
+    expect(COURSES['نال 1486'].prereqs).toEqual(['نال 1350']) // إتقان البلوكتشين ← الفنتك (ملف القبول ١٤٤٨)
   })
 
   it('keys look like «نال 1200»', () => {
