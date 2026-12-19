@@ -35,6 +35,18 @@ export function sectionsConflict(a, b) {
   return meetingsOf(a).some((x) => mb.some((y) => x.day === y.day && x.start < y.end && y.start < x.end))
 }
 
+// اختبار الشعبتين النهائي بنفس اليوم والأوقات متداخلة؟ (شعبة بلا موعد اختبار ما تتعارض.)
+export function examsConflict(a, b) {
+  const x = a.x
+  const y = b.x
+  return Boolean(x?.date && y?.date && x.date === y.date && toMinutes(x.b) < toMinutes(y.e) && toMinutes(y.b) < toMinutes(x.e))
+}
+
+// ما تنفع مع بعض: محاضراتهم بنفس الوقت، أو اختبارهم النهائي بنفس الوقت.
+export function conflicts(a, b) {
+  return sectionsConflict(a, b) || examsConflict(a, b)
+}
+
 // تعارض الاختبارات النهائية: نفس اليوم والأوقات متداخلة. يرجّع أزواج المواد المتعارضة.
 export function examClashes(sections) {
   const withExam = sections.filter((s) => s.x?.date)
@@ -74,7 +86,7 @@ export function scoreSchedule(sections) {
 // الأحسن أول: الأقل أيام، بعدها الأقل فراغ، بعدها اللي يبدأ متأخر.
 const byComfort = (a, b) => a.days.length - b.days.length || a.gaps - b.gaps || (b.earliest ?? 0) - (a.earliest ?? 0)
 
-// الجداول كلها: لكل مادة شعبة وحدة، وما فيه تعارض.
+// الجداول كلها: لكل مادة شعبة وحدة، وما فيه تعارض (لا في المحاضرات ولا في الاختبارات النهائية).
 // يرجّع: الجداول مرتبة (الأقل أيام، بعدها الأقل فراغ، بعدها الأبدأ متأخر)،
 // والمواد اللي ما لها شعب في مقره (missing)، واللي شعبها كلها ما تمشي مع الفلاتر (blocked).
 export function buildSchedules({ courses, sections, campus, filters = {}, limit = 200, _inner = false }) {
@@ -122,7 +134,7 @@ export function buildSchedules({ courses, sections, campus, filters = {}, limit 
     }
     for (const s of options[i].sections) {
       steps++
-      if (picked.some((p) => sectionsConflict(p, s))) continue
+      if (picked.some((p) => conflicts(p, s))) continue
       const ms = inPerson(s)
       for (const m of ms) dayUse[m.day]++
       if (daysNow() <= maxDays) {
@@ -139,25 +151,31 @@ export function buildSchedules({ courses, sections, campus, filters = {}, limit 
   const schedules = found.slice(0, limit)
 
   // لو ما لقينا ولا جدول: وش المادتين اللي كل شعبهم تتعارض؟ عشان نقول للطالب وش يشيل.
+  // alwaysClash: محاضراتهم. examClash: اختبارهم النهائي (أغلب المواد لها موعد اختبار واحد لكل الشعب).
   const alwaysClash = []
+  const examClash = []
   if (total === 0) {
     for (let i = 0; i < options.length; i++) {
       for (let j = i + 1; j < options.length; j++) {
-        if (options[i].sections.every((a) => options[j].sections.every((b) => sectionsConflict(a, b)))) alwaysClash.push([options[i].course, options[j].course])
+        const [as, bs] = [options[i].sections, options[j].sections]
+        if (!as.every((a) => bs.every((b) => conflicts(a, b)))) continue
+        const pair = [options[i].course, options[j].course]
+        if (as.every((a) => bs.every((b) => sectionsConflict(a, b)))) alwaysClash.push(pair)
+        else examClash.push(pair)
       }
     }
   }
 
   // ولو ما فيه مادتين بعينهم (التعارض بين ٣ أو أكثر): أي مادة لو شالها يطلع له جداول؟
   const dropToFit = []
-  if (total === 0 && alwaysClash.length === 0 && blocked.length === 0 && courses.length > 1 && !_inner) {
+  if (total === 0 && alwaysClash.length === 0 && examClash.length === 0 && blocked.length === 0 && courses.length > 1 && !_inner) {
     for (const course of courses) {
       const rest = buildSchedules({ courses: courses.filter((c) => c !== course), sections, campus, filters, limit: 1, _inner: true })
       if (rest.total > 0) dropToFit.push(course)
     }
   }
 
-  return { schedules, total, capped: steps >= MAX_STEPS, missing, blocked, alwaysClash, dropToFit }
+  return { schedules, total, capped: steps >= MAX_STEPS, missing, blocked, alwaysClash, examClash, dropToFit }
 }
 
 // «1325» ← «١:٢٥ م»
@@ -175,12 +193,17 @@ export function clashWith(section, picked) {
   return picked.find((p) => p.c !== section.c && sectionsConflict(p, section))?.c ?? null
 }
 
+// نفس الفكرة للاختبار النهائي: المادة اللي اختبارها بنفس وقت اختبار هالشعبة (أو null).
+export function examClashWith(section, picked) {
+  return picked.find((p) => p.c !== section.c && examsConflict(p, section))?.c ?? null
+}
+
 // «كمّل لي الباقي»: الشعب اللي اختارها تبقى ثابتة، ونرتب باقي المواد حولها.
 // يرجّع كل الجداول الممكنة (options) مرتبة من الأحسن، والطالب يقلّب بينها. picks = الأحسن.
 // نرتبها بالجدول كامل (مع اختياراته)، مو بس بالمواد اللي رتبناها.
 export function fillSchedule({ picked, courses, sections, campus, filters = {} }) {
   const rest = courses.filter((c) => !picked.some((p) => p.c === c))
-  const free = sections.filter((s) => !picked.some((p) => sectionsConflict(p, s)))
+  const free = sections.filter((s) => !picked.some((p) => p.c !== s.c && conflicts(p, s)))
   const result = buildSchedules({ courses: rest, sections: free, campus, filters, limit: Infinity })
   const options = result.schedules.map((s) => [...picked, ...s.sections]).map((list) => ({ sections: list, ...scoreSchedule(list) })).sort(byComfort)
   return { picks: options[0]?.sections ?? null, options, capped: result.capped, missing: result.missing, blocked: result.blocked }

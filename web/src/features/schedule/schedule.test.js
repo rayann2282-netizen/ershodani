@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { meetingsText } from './sectionsShared.jsx'
-import { buildSchedules, clashWith, examClashes, fillSchedule, formatTime, PRAYER_BREAKS, meetingsOf, passesFilters, scoreSchedule, searchCourses, sectionsConflict, toMinutes } from './schedule.js'
+import { buildSchedules, clashWith, examClashes, examClashWith, examsConflict, fillSchedule, formatTime, PRAYER_BREAKS, meetingsOf, passesFilters, scoreSchedule, searchCourses, sectionsConflict, toMinutes } from './schedule.js'
 
 // شعب مخترعة بنفس شكل الملف. الأيام: ٠ الأحد … ٤ الخميس.
 const sec = (c, s, m, extra = {}) => ({ c, crn: `${c}-${s}`, s, g: 'm', seats: 5, max: 30, t: null, m, ...extra })
@@ -38,6 +38,37 @@ describe('final exams', () => {
     const c = sec('C', '1', [], { x: { date: '2027-01-04', b: '1000', e: '1200' } })
     expect(examClashes([a, b, c])).toEqual([['A', 'B']])
     expect(examClashes([a, c, sec('D', '1', [])])).toEqual([])
+  })
+
+  // اختبار نهائي بنفس الوقت = ما تنفع مع بعض، حتى لو المحاضرات ما تتعارض.
+  const X = (date, b, e) => ({ x: { date, b, e } })
+  const EA1 = sec('A', '1', [[[0], '0800', '0900']], X('2027-06-08', '1000', '1200'))
+  const EA2 = sec('A', '2', [[[1], '0800', '0900']], X('2027-06-09', '1000', '1200'))
+  const EB1 = sec('B', '1', [[[2], '0800', '0900']], X('2027-06-08', '1100', '1300')) // اختبارها مع EA1
+
+  it('knows two sections whose finals overlap, and ignores sections with no exam date', () => {
+    expect(examsConflict(EA1, EB1)).toBe(true)
+    expect(examsConflict(EA2, EB1)).toBe(false) // يوم ثاني
+    expect(examsConflict(EA1, sec('B', '2', []))).toBe(false)
+  })
+
+  it('never builds a schedule with two finals at the same time', () => {
+    const r = buildSchedules({ courses: ['A', 'B'], sections: [EA1, EA2, EB1], campus: 'm' })
+    expect(r.schedules.map((o) => o.sections.map((s) => s.crn).sort())).toEqual([['A-2', 'B-1']])
+  })
+
+  it('names the two courses whose finals always clash', () => {
+    const r = buildSchedules({ courses: ['A', 'B'], sections: [EA1, EB1], campus: 'm' })
+    expect(r.total).toBe(0)
+    expect(r.examClash).toEqual([['A', 'B']])
+    expect(r.alwaysClash).toEqual([]) // المحاضرات ما تتعارض
+  })
+
+  it('fills around the picks without an exam clash, and says which exam a section clashes with', () => {
+    expect(examClashWith(EB1, [EA1])).toBe('A')
+    expect(examClashWith(EB1, [EA2])).toBeNull()
+    expect(fillSchedule({ picked: [EA1], courses: ['A', 'B'], sections: [EA1, EA2, EB1], campus: 'm' }).picks).toBeNull()
+    expect(fillSchedule({ picked: [EA2], courses: ['A', 'B'], sections: [EA1, EA2, EB1], campus: 'm' }).picks.map((s) => s.crn)).toEqual(['A-2', 'B-1'])
   })
 })
 

@@ -5,7 +5,7 @@ import { useStudent } from '../courses/StudentContext.jsx'
 import { buildPlan } from '../courses/plan.js'
 import { COURSES, MAX_HOURS, UNIVERSITY_COURSES, courseHours, courseName } from '../../data/studyPlan.js'
 import { ar, courseCode, coursesCount, daysCount, hoursCount, seatsCount } from '../../lib/format.js'
-import { DAYS, buildSchedules, clashWith, examClashes, fillSchedule, formatTime, meetingsOf, PRAYER_BREAKS, searchCourses } from './schedule.js'
+import { DAYS, buildSchedules, clashWith, examClashes, examClashWith, fillSchedule, formatTime, meetingsOf, PRAYER_BREAKS, searchCourses } from './schedule.js'
 import { CampusPicker, SectionRow, formatDate, meetingsText, useCampus, useSections } from './sectionsShared.jsx'
 
 // «رتّب جدولك»: الطالب يشوف مواد خطته فوق، يضغط مادة وتطلع شعبها، ويختار الشعبة اللي تناسبه.
@@ -103,6 +103,7 @@ export default function ScheduleScreen({ free = false }) {
     const mine = free ? 'موادك' : 'خطتك'
     if (all.total > 0) setFillFailed('الشعب اللي اخترتها تسكّر على باقي المواد. جرّب تغيّر شعبة وحدة منها.')
     else if (all.alwaysClash.length) setFillFailed(`${all.alwaysClash.map(([a, b]) => `«${courseName(a)}» و«${courseName(b)}»`).join('، ')}: كل شعبهم بنفس الوقت في مقرك. لازم تشيل وحدة منهم من ${mine}.`)
+    else if (all.examClash.length) setFillFailed(`${all.examClash.map(([a, b]) => `«${courseName(a)}» و«${courseName(b)}»`).join('، ')}: اختبارهم النهائي بنفس الوقت. لازم تشيل وحدة منهم من ${mine}.`)
     else if (all.dropToFit.length) setFillFailed(`موادك كلها ما تجتمع في جدول واحد. لو شلت وحدة من هذي من ${mine} يطلع لك جدول: ${names(all.dropToFit)}.`)
     else setFillFailed('ما لقينا جدول يجمع موادك كلها في مقرك.')
   }
@@ -159,9 +160,10 @@ export default function ScheduleScreen({ free = false }) {
           {sectionsOf(active).map((s) => {
             const isPicked = pickedOf(active)?.crn === s.crn
             const clash = clashWith(s, picks)
+            const examClash = clash ? null : examClashWith(s, picks)
             const ends = Math.max(0, ...meetingsOf(s).filter((m) => !m.online).map((m) => m.end))
             return (
-              <div key={s.crn} className={isPicked ? 'pick-row pick-row--on' : clash ? 'pick-row pick-row--off' : 'pick-row'}>
+              <div key={s.crn} className={isPicked ? 'pick-row pick-row--on' : clash || examClash ? 'pick-row pick-row--off' : 'pick-row'}>
                 <span className="row__main">
                   <span className="semibold">شعبة {ar(s.s)}{s.t ? <span className="caption muted"> · {s.t}</span> : null}</span>
                   <span className="caption">{s.m.length ? meetingsText(s) : 'وقتها ما تحدد للحين'}</span>
@@ -169,11 +171,12 @@ export default function ScheduleScreen({ free = false }) {
                     {[s.seats > 0 ? seatsCount(s.seats) : 'مليانة', ends ? `تخلص ${formatTime(ends)}` : null].filter(Boolean).join(' · ')}
                   </span>
                   {clash && <span className="caption warn">تتعارض مع «{courseName(clash)}»</span>}
+                  {examClash && <span className="caption warn">اختبارها النهائي مع «{courseName(examClash)}»</span>}
                 </span>
                 {isPicked ? (
                   <button type="button" className="pick-btn pick-btn--on" onClick={() => unpick(active)}>مختارة ✓</button>
                 ) : (
-                  <button type="button" className="pick-btn" disabled={Boolean(clash)} onClick={() => pick(s)}>اختارها</button>
+                  <button type="button" className="pick-btn" disabled={Boolean(clash || examClash)} onClick={() => pick(s)}>اختارها</button>
                 )}
               </div>
             )
