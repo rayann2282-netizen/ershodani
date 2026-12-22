@@ -21,7 +21,9 @@ export default function ScheduleScreen({ free = false }) {
   const courses = free ? freeCourses : planCourses(buildPlan({ student, chosenElectives, deferred: removed, maxHours }))
 
   const [campus, setCampus] = useCampus()
-  const [picks, setPicks] = usePicks(data?.term, campus, data?.sections, free)
+  const [savedPicks, setPicks] = usePicks(data?.term, campus, data?.sections, free)
+  // الشعب المحفوظة لمواد ما عادت في خطته (شالها من «خطتك») ما تطلع، ولا تدخل في الجدول.
+  const picks = useMemo(() => savedPicks.filter((p) => courses.includes(p.c)), [savedPicks, courses])
   const [active, setActive] = useState(null)
   const [openOnly, setOpenOnly] = useState(false)
   const [fillFailed, setFillFailed] = useState(null) // ليش ما قدرنا نكمّل (نص)، أو null
