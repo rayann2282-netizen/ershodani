@@ -251,3 +251,21 @@ export function searchCourses({ query, sections, campus, nameOf, exclude = [], l
     .slice(0, limit)
     .map(({ key, name }) => ({ key, name }))
 }
+
+// ---------- نص «انسخ الأرقام المرجعية» ----------
+// لكل شعبة: اسم المادة، رقم المقرر، الرقم المرجعي، الشعبة، والدكتور (لو معروف). وبين كل مادة سطر فاضي.
+export function sectionsText(sections, nameOf) {
+  return sections
+    .map((s) =>
+      [
+        nameOf(s.c),
+        `رقم المقرر ${s.c.split(' ')[1]}`,
+        `الرقم المرجعي ${s.crn}`,
+        `شعبة ${s.s}`,
+        s.t && `${s.g === 'f' ? 'الدكتورة' : 'الدكتور'} ${s.t}`,
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    )
+    .join('\n\n')
+}

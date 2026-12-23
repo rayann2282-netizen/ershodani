@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { meetingsText } from './sectionsShared.jsx'
-import { buildSchedules, clashWith, examClashes, examClashWith, examsConflict, fillSchedule, formatTime, PRAYER_BREAKS, meetingsOf, passesFilters, scoreSchedule, searchCourses, sectionsConflict, toMinutes } from './schedule.js'
+import { buildSchedules, clashWith, examClashes, examClashWith, examsConflict, fillSchedule, formatTime, PRAYER_BREAKS, meetingsOf, passesFilters, scoreSchedule, searchCourses, sectionsConflict, sectionsText, toMinutes } from './schedule.js'
 
 // شعب مخترعة بنفس شكل الملف. الأيام: ٠ الأحد … ٤ الخميس.
 const sec = (c, s, m, extra = {}) => ({ c, crn: `${c}-${s}`, s, g: 'm', seats: 5, max: 30, t: null, m, ...extra })
@@ -263,5 +263,17 @@ describe('searchCourses (رتّب جدولك بدون ملفات)', () => {
   it('skips courses already added, and an empty search finds nothing', () => {
     expect(search('قواعد', { exclude: ['نال 1220'] })).toEqual([])
     expect(search('   ')).toEqual([])
+  })
+})
+
+describe('sectionsText', () => {
+  it('writes each section on its own lines, and skips a missing lecturer', () => {
+    const list = [
+      { c: 'نال 1337', crn: '11111', s: '171', g: 'f', t: 'نورة' },
+      { c: 'حسب 1250', crn: '22222', s: '172', g: 'm', t: null },
+    ]
+    expect(sectionsText(list, (k) => `مادة ${k.split(' ')[1]}`)).toBe(
+      'مادة 1337\nرقم المقرر 1337\nالرقم المرجعي 11111\nشعبة 171\nالدكتورة نورة\n\nمادة 1250\nرقم المقرر 1250\nالرقم المرجعي 22222\nشعبة 172',
+    )
   })
 })

@@ -6,7 +6,7 @@ import { buildPlan } from '../courses/plan.js'
 import { COURSES, MAX_HOURS, UNIVERSITY_COURSES, courseHours, courseName } from '../../data/studyPlan.js'
 import { shareOrDownload } from '../../lib/saveImage.js'
 import { ar, courseCode, coursesCount, daysCount, hoursCount, seatsCount } from '../../lib/format.js'
-import { DAYS, buildSchedules, clashWith, examClashes, examClashWith, fillSchedule, formatTime, meetingsOf, PRAYER_BREAKS, searchCourses } from './schedule.js'
+import { DAYS, buildSchedules, clashWith, examClashes, examClashWith, fillSchedule, formatTime, meetingsOf, PRAYER_BREAKS, searchCourses, sectionsText } from './schedule.js'
 import { CampusPicker, SectionRow, formatDate, meetingsText, useCampus, useSections } from './sectionsShared.jsx'
 
 // «رتّب جدولك»: الطالب يشوف مواد خطته فوق، يضغط مادة وتطلع شعبها، ويختار الشعبة اللي تناسبه.
@@ -227,7 +227,7 @@ export default function ScheduleScreen({ free = false }) {
           <div className="card__head"><span className="bold">شعبك</span><span className="row__end caption muted">انسخ الرقم وسجّل فيه</span></div>
           {picks.map((s) => <SectionRow key={s.crn} section={s} />)}
           {/* المفتاح يتغيّر مع الشعب، عشان «انتسخت» ما تبقى بعد ما يغيّر */}
-          <CopyAll key={picks.map((s) => s.crn).join()} crns={picks.map((s) => s.crn)} />
+          <CopyAll key={picks.map((s) => s.crn).join()} sections={picks} />
         </section>
       )}
 
@@ -236,12 +236,12 @@ export default function ScheduleScreen({ free = false }) {
   )
 }
 
-// ينسخ كل الأرقام المرجعية مرة وحدة، كل رقم في سطر.
-function CopyAll({ crns }) {
+// ينسخ كل الشعب مرة وحدة مرتبة: المادة ورقمها والرقم المرجعي والشعبة والدكتور.
+function CopyAll({ sections }) {
   const [state, setState] = useState('idle') // idle | copied | failed
   async function copy() {
     try {
-      await navigator.clipboard.writeText(crns.join('\n'))
+      await navigator.clipboard.writeText(sectionsText(sections, courseName))
       setState('copied')
       setTimeout(() => setState('idle'), 2000)
     } catch {
@@ -251,7 +251,7 @@ function CopyAll({ crns }) {
   return (
     <div className="stack" style={{ padding: 'var(--space-2)', gap: 'var(--space-1)' }}>
       <button type="button" className="btn btn--secondary" onClick={copy}>
-        {state === 'copied' ? 'انتسخت كلها ✓' : `انسخ كل الأرقام المرجعية (${ar(crns.length)})`}
+        {state === 'copied' ? 'انتسخت كلها ✓' : `انسخ كل الأرقام المرجعية (${ar(sections.length)})`}
       </button>
       {state === 'failed' && <span className="caption warn" role="alert">ما قدرنا ننسخ. اضغط على كل رقم وانسخه لحاله.</span>}
     </div>
