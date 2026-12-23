@@ -1,12 +1,12 @@
 # يمنع Supabase يوقف المشروع (الخطة المجانية توقف أي مشروع ما انستخدم أسبوع).
-# كل ٣ أيام نرسل طلبين صغار: فحص إنه شغال، وسؤال لقاعدة البيانات.
+# كل يوم نرسل كم طلب: فحص إنه شغال، وأسئلة لقاعدة البيانات (طلب واحد كل ٣ أيام ما كفّى).
 # الموقع نفسه ما يستخدم Supabase من ٢٠٢٦-١٢-١٣، فهذا بس عشان يبقى المشروع حي.
 # المفتاح هنا هو المفتاح العام (publishable)، مو السري. كان أصلاً موجود في الموقع قبل.
 name: Supabase keep-alive
 
 on:
   schedule:
-    - cron: '0 6 */3 * *' # الساعة ٩ الصبح بتوقيت الرياض، كل ٣ أيام
+    - cron: '0 6 * * *' # كل يوم الساعة ٩ الصبح بتوقيت الرياض
   workflow_dispatch: # تقدر تشغّله بيدك من GitHub ← Actions
   push:
     paths:
@@ -28,6 +28,7 @@ jobs:
       - name: Ask the database something
         run: |
           # الجدول مقفل على الزوار، فالجواب «permission denied»، بس الطلب وصل لقاعدة البيانات وهذا يكفي.
+          for i in 1 2 3 4 5; do curl -s -o /dev/null -H "apikey: $SUPABASE_KEY" "$SUPABASE_URL/rest/v1/plans?select=*&limit=1"; sleep 2; done
           body=$(curl -s -H "apikey: $SUPABASE_KEY" "$SUPABASE_URL/rest/v1/plans?select=*&limit=1")
           echo "$body" | head -c 200; echo
           echo "$body" | grep -q -e 'permission denied' -e '^\[' 
