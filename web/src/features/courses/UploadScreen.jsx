@@ -38,6 +38,16 @@ function copyFor(status, info = {}) {
     case 'loading':
       return { title: 'حمل الملفات', body: 'ثواني بس. خلّ الصفحة مفتوحة.', slots: [['loading', 'نقرأ الكشف…'], ['loading', 'نقرأ درجاتك…']] }
     case 'unreadable': {
+      // خطأ غير متوقع من المتصفح نفسه (مثلاً متصفح قديم): الملف غالباً سليم، فما نلوم الطالب.
+      if (info.reason === 'browser') {
+        return {
+          eyebrow: 'صار خطأ من المتصفح',
+          title: 'متصفحك ما قدر يقرأ الملفات',
+          body: 'ملفاتك غالباً سليمة. حدّث المتصفح أو الجوال، أو افتح الموقع من Chrome أو Safari، وجرّب مرة ثانية.',
+          slots: [['idle', 'نحتاجه PDF من الخدمات الذاتية'], ['idle', 'نحتاجه PDF من الخدمات الذاتية']],
+          retry: 'جرّب مرة ثانية',
+        }
+      }
       const isImage = info.reason === 'not_pdf'
       return {
         eyebrow: 'ما قدرنا نقرأ واحد منهم',
@@ -112,7 +122,7 @@ export default function UploadScreen() {
       navigate('/confirm')
     } catch (error) {
       console.error('[Ershodani] Could not read the files:', error)
-      setInfo({ reason: 'broken' })
+      setInfo({ reason: 'browser' })
       setStatus('unreadable')
     } finally {
       event.target.value = '' // عشان لو اختار نفس الملفات مرة ثانية، يشتغل

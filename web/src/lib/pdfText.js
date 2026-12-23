@@ -1,5 +1,6 @@
 // نقرأ نص ملف PDF داخل المتصفح بـ pdfjs (من Mozilla). الملف ما يطلع من الجوال.
 // نحمّل pdfjs بس لما يحتاجه الطالب (dynamic import)، عشان الموقع يفتح أسرع.
+// نستخدم نسخة «legacy» مع polyfills.js، لأن النسخة العادية تحتاج متصفح جديد، وكانت تطلع «الملف ما انقرأ» في الجوالات القديمة.
 
 export class PdfError extends Error {
   constructor(code, fileName) {
@@ -16,9 +17,12 @@ export async function readPdfPages(file) {
   const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name)
   if (!isPdf) throw new PdfError('not_pdf', file.name)
 
-  const pdfjs = await import('pdfjs-dist')
-  const { default: workerUrl } = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
-  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
+  await import('./polyfills.js')
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  // عامل واحد نعيد استخدامه لكل الملفات. فيه الـpolyfills بعد (pdfWorker.js).
+  if (!pdfjs.GlobalWorkerOptions.workerPort) {
+    pdfjs.GlobalWorkerOptions.workerPort = new Worker(new URL('./pdfWorker.js', import.meta.url), { type: 'module' })
+  }
 
   const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) })
   let doc
