@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { BackHeader } from '../../components/BackHeader.jsx'
 import { AlertIcon, Spinner } from '../../components/Icons.jsx'
 import { useStudent } from '../courses/StudentContext.jsx'
 import { buildPlan } from '../courses/plan.js'
 import { COURSES, MAX_HOURS, UNIVERSITY_COURSES, courseHours, courseName } from '../../data/studyPlan.js'
+import { shareOrDownload } from '../../lib/saveImage.js'
 import { ar, courseCode, coursesCount, daysCount, hoursCount, seatsCount } from '../../lib/format.js'
 import { DAYS, buildSchedules, clashWith, examClashes, examClashWith, fillSchedule, formatTime, meetingsOf, PRAYER_BREAKS, searchCourses } from './schedule.js'
 import { CampusPicker, SectionRow, formatDate, meetingsText, useCampus, useSections } from './sectionsShared.jsx'
@@ -379,10 +380,44 @@ function usePicks(term, campus, sections, free) {
   return [picks, setPicks]
 }
 
+// يحفظ الجدول كامل (كل الأيام، حتى اللي برا الشاشة) صورة.
+const IMAGE_WIDTH = 900
+
+function SaveImage({ target }) {
+  const [state, setState] = useState('idle') // idle | loading | done | error
+  async function save() {
+    if (state === 'loading') return
+    setState('loading')
+    try {
+      const { toBlob } = await import('html-to-image')
+      const node = target.current
+      // نعرّض الجدول نفسه لحظة التصوير: الصورة تنسخ مقاسات العناصر زي ما هي على الشاشة.
+      node.style.minWidth = `${IMAGE_WIDTH}px`
+      let blob
+      try {
+        blob = await toBlob(node, { pixelRatio: 2, backgroundColor: getComputedStyle(node.parentElement).backgroundColor })
+      } finally {
+        node.style.minWidth = ''
+      }
+      await shareOrDownload(blob, 'jadwali.png', 'جدولي')
+      setState('done')
+      setTimeout(() => setState('idle'), 3000)
+    } catch (error) {
+      // سكّر نافذة المشاركة بنفسه؟ هذا مو خطأ.
+      if (error?.name === 'AbortError') return setState('idle')
+      console.error('[Ershodani] Could not save the schedule image:', error)
+      setState('error')
+    }
+  }
+  const label = { idle: 'احفظ الجدول صورة', loading: 'نجهّز الصورة…', done: 'انحفظت ✓', error: 'ما زبطت، جرّب مرة ثانية' }[state]
+  return <button type="button" className="btn btn--secondary" onClick={save}>{label}</button>
+}
+
 // ---------- الجدول ----------
 const PX_PER_MIN = 1.6 // ساعة = ٩٦ بكسل: يكفي نكتب اسم المادة والوقت داخل المربع
 
 function Timetable({ sections }) {
+  const tableRef = useRef(null)
   const meetings = sections.flatMap((s) => meetingsOf(s).map((m) => ({ ...m, section: s })))
   const from = Math.floor(Math.min(8 * 60, ...meetings.map((m) => m.start)) / 30) * 30
   const to = Math.ceil(Math.max(16 * 60, ...meetings.map((m) => m.end)) / 30) * 30
@@ -392,7 +427,7 @@ function Timetable({ sections }) {
   return (
     <section aria-label="جدول الأسبوع" className="stack">
       <div className="tt-scroll">
-        <div className="tt">
+        <div className="tt" ref={tableRef}>
           <div className="tt__times">
             <div className="tt__head" />
             <div className="tt__col" style={{ height: y(to) }}>
@@ -425,6 +460,7 @@ function Timetable({ sections }) {
           ))}
         </div>
       </div>
+      {meetings.length > 0 && <SaveImage target={tableRef} />}
       <span className="caption muted">بريك الظهر ١٢:٠٠–١:٠٠ م، وبريك العصر ٣:١٠–٣:٤٥ م. {sections.length === 0 && 'اختر شعبة من فوق وتطلع هنا.'}</span>
     </section>
   )

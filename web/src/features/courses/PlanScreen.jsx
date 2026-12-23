@@ -9,6 +9,7 @@ import { studentForState } from '../../data/mockStudents.js'
 import { MAX_HOURS, courseName } from '../../data/studyPlan.js'
 import { ar, coursesCount, courseCode, hoursCount, hoursShort } from '../../lib/format.js'
 import { SELF_SERVICE_URL } from '../../lib/links.js'
+import { shareOrDownload } from '../../lib/saveImage.js'
 
 // الحالات: ?state=loading | empty | full | save-error | saved | withdrawn | in-progress
 const DATA_STATES = ['withdrawn', 'in-progress', 'full', 'empty']
@@ -70,16 +71,7 @@ export default function PlanScreen() {
         // الأزرار ورسائل الحفظ ما تطلع في الصورة، بس الخطة.
         filter: (el) => !(el.classList?.contains('footer') || el.classList?.contains('icon-btn') || el.dataset?.noCapture !== undefined),
       })
-      const file = new File([blob], PLAN_IMAGE_NAME, { type: 'image/png' })
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: 'خطتي للترم الجاي' })
-      } else {
-        const link = document.createElement('a')
-        link.href = URL.createObjectURL(blob)
-        link.download = PLAN_IMAGE_NAME
-        link.click()
-        timers.current.push(setTimeout(() => URL.revokeObjectURL(link.href), 1000))
-      }
+      await shareOrDownload(blob, PLAN_IMAGE_NAME, 'خطتي للترم الجاي')
       setSave('done')
       timers.current.push(setTimeout(() => setSave('idle'), 4000))
     } catch (error) {
