@@ -225,11 +225,35 @@ export default function ScheduleScreen({ free = false }) {
         <section className="card card--flush" aria-label="شعبك">
           <div className="card__head"><span className="bold">شعبك</span><span className="row__end caption muted">انسخ الرقم وسجّل فيه</span></div>
           {picks.map((s) => <SectionRow key={s.crn} section={s} />)}
+          {/* المفتاح يتغيّر مع الشعب، عشان «انتسخت» ما تبقى بعد ما يغيّر */}
+          <CopyAll key={picks.map((s) => s.crn).join()} crns={picks.map((s) => s.crn)} />
         </section>
       )}
 
       <p className="caption muted">المقاعد آخر تحديث: {formatDate(data.updatedAt)}. تأكد منها في الخدمات الذاتية وقت التسجيل.</p>
     </Shell>
+  )
+}
+
+// ينسخ كل الأرقام المرجعية مرة وحدة، كل رقم في سطر.
+function CopyAll({ crns }) {
+  const [state, setState] = useState('idle') // idle | copied | failed
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(crns.join('\n'))
+      setState('copied')
+      setTimeout(() => setState('idle'), 2000)
+    } catch {
+      setState('failed')
+    }
+  }
+  return (
+    <div className="stack" style={{ padding: 'var(--space-2)', gap: 'var(--space-1)' }}>
+      <button type="button" className="btn btn--secondary" onClick={copy}>
+        {state === 'copied' ? 'انتسخت كلها ✓' : `انسخ كل الأرقام المرجعية (${ar(crns.length)})`}
+      </button>
+      {state === 'failed' && <span className="caption warn" role="alert">ما قدرنا ننسخ. اضغط على كل رقم وانسخه لحاله.</span>}
+    </div>
   )
 }
 
