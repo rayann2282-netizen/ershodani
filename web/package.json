@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "vitest"
+    "test": "vitest",
+    "sections:page": "node scripts/sections/build-page.mjs",
+    "sections:import": "node scripts/sections/import.mjs"
   },
   "dependencies": {
     "@vercel/analytics": "2.0.1",
