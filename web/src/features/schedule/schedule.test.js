@@ -277,3 +277,19 @@ describe('sectionsText', () => {
     )
   })
 })
+
+describe('closed sections', () => {
+  const open = { c: 'نال 1220', crn: '1', s: '171', g: 'm', seats: 5, m: [[[0], '0800', '0850', 0]], x: null }
+  const closed = { ...open, crn: '2', s: '172', seats: 0, closed: true, m: [[[1], '1000', '1050', 0]] }
+
+  it('are never used in a suggested schedule', () => {
+    const r = buildSchedules({ courses: ['نال 1220'], sections: [open, closed], campus: 'm' })
+    expect(r.schedules.map((s) => s.sections[0].crn)).toEqual(['1'])
+  })
+
+  it('leave the course missing when all its sections are closed', () => {
+    const r = buildSchedules({ courses: ['نال 1220'], sections: [closed], campus: 'm' })
+    expect(r.missing).toEqual(['نال 1220'])
+    expect(r.schedules).toEqual([])
+  })
+})

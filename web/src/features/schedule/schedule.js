@@ -94,7 +94,7 @@ export function buildSchedules({ courses, sections, campus, filters = {}, limit 
   const blocked = []
   const options = []
   for (const course of courses) {
-    const all = sections.filter((s) => s.c === course && s.g === campus)
+    const all = sections.filter((s) => s.c === course && s.g === campus && !s.closed) // المقفلة ما تنسجل
     if (all.length === 0) {
       missing.push(course)
       continue

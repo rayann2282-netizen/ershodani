@@ -55,6 +55,13 @@ for (const r of exp.rows) {
   sections.push({ c, crn: r.crn, s: r.s, g, seats: r.seats, max: r.max, t: r.t ?? null, m, x })
 }
 
+// الشعبة المليانة أو اللي سكّرها القسم تختفي من الخدمات الذاتية. ما نحذفها، نخليها وعليها «مقفلة».
+// (لو الملف ناقص، ما نقدر نفرّق، فننبّه في التقرير تحت: incomplete.)
+if (sameTerm) {
+  const found = new Set(sections.map((s) => s.crn))
+  for (const s of old.sections) if (!found.has(s.crn)) sections.push({ ...s, seats: 0, closed: true })
+}
+
 // نرتب مثل الملف القديم، والجديد في الآخر.
 const order = new Map(old.sections.map((s, i) => [s.crn, i]))
 sections.sort((a, b) => (order.get(a.crn) ?? 1e9) - (order.get(b.crn) ?? 1e9) || a.c.localeCompare(b.c) || a.s.localeCompare(b.s))
@@ -68,14 +75,15 @@ const report = {
   incomplete: exp.short ?? 'ما انفحص (زر قديم)',
   term: exp.term, exportedAt: exp.exportedAt, sections: { old: old.sections.length, new: sections.length },
   withLecturer: sections.filter((s) => s.t).length,
-  full: sections.filter((s) => s.seats <= 0).length,
+  full: sections.filter((s) => s.seats <= 0 && !s.closed).length,
+  closed: sections.filter((s) => s.closed).length,
   skipped,
 }
 if (sameTerm) {
-  const kept = sections.filter((s) => oldBy.has(s.crn))
+  const kept = sections.filter((s) => oldBy.has(s.crn) && !s.closed)
   Object.assign(report, {
     added: sections.filter((s) => !oldBy.has(s.crn)).map((s) => `${s.g} ${s.c} ${s.s}`),
-    removed: old.sections.filter((s) => !newBy.has(s.crn)).map((s) => `${s.g} ${s.c} ${s.s}`),
+    newlyClosed: sections.filter((s) => s.closed && !oldBy.get(s.crn)?.closed).map((s) => `${s.g} ${s.c} ${s.s}`),
     seatsChanged: kept.filter((s) => s.seats !== oldBy.get(s.crn).seats || s.max !== oldBy.get(s.crn).max).length,
     lecturerAdded: kept.filter((s) => s.t && !oldBy.get(s.crn).t).length,
     lecturerChanged: kept.filter((s) => s.t && oldBy.get(s.crn).t && s.t !== oldBy.get(s.crn).t).map((s) => `${s.c} ${s.s}: ${oldBy.get(s.crn).t} ← ${s.t}`),

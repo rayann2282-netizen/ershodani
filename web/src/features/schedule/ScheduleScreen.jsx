@@ -5,9 +5,9 @@ import { useStudent } from '../courses/StudentContext.jsx'
 import { buildPlan } from '../courses/plan.js'
 import { COURSES, MAX_HOURS, UNIVERSITY_COURSES, courseHours, courseName } from '../../data/studyPlan.js'
 import { shareOrDownload } from '../../lib/saveImage.js'
-import { ar, courseCode, coursesCount, daysCount, hoursCount, seatsCount } from '../../lib/format.js'
+import { ar, courseCode, coursesCount, daysCount, hoursCount } from '../../lib/format.js'
 import { DAYS, buildSchedules, clashWith, examClashes, examClashWith, fillSchedule, formatTime, meetingsOf, PRAYER_BREAKS, searchCourses, sectionsText } from './schedule.js'
-import { CampusPicker, SectionRow, formatDate, meetingsText, useCampus, useSections } from './sectionsShared.jsx'
+import { CampusPicker, SectionRow, formatDate, meetingsText, seatsText, useCampus, useSections } from './sectionsShared.jsx'
 
 // «رتّب جدولك»: الطالب يشوف مواد خطته فوق، يضغط مادة وتطلع شعبها، ويختار الشعبة اللي تناسبه.
 // الشعب اللي تتعارض مع اختياراته تنطفي. وزر «كمّل لي الباقي» يرتب باقي المواد حول اختياراته.
@@ -112,11 +112,13 @@ export default function ScheduleScreen({ free = false }) {
   }
 
   const sectionsOf = (course) => data.sections.filter((s) => s.c === course && s.g === campus && (!openOnly || s.seats > 0))
+    .sort((a, b) => Boolean(a.closed) - Boolean(b.closed)) // المقفلة تحت
   const pickedOf = (course) => picks.find((p) => p.c === course)
   const left = courses.filter((c) => !pickedOf(c))
   const hours = picks.reduce((sum, p) => sum + courseHours(p.c), 0)
   const allHours = courses.reduce((sum, c) => sum + courseHours(c), 0)
   const clashes = examClashes(picks)
+  const closedPicks = picks.filter((p) => p.closed)
   const lastEnd = Math.max(0, ...picks.flatMap(meetingsOf).filter((m) => !m.online).map((m) => m.end))
 
   return (
@@ -166,12 +168,12 @@ export default function ScheduleScreen({ free = false }) {
             const examClash = clash ? null : examClashWith(s, picks)
             const ends = Math.max(0, ...meetingsOf(s).filter((m) => !m.online).map((m) => m.end))
             return (
-              <div key={s.crn} className={isPicked ? 'pick-row pick-row--on' : clash || examClash ? 'pick-row pick-row--off' : 'pick-row'}>
+              <div key={s.crn} className={isPicked ? 'pick-row pick-row--on' : s.closed || clash || examClash ? 'pick-row pick-row--off' : 'pick-row'}>
                 <span className="row__main">
                   <span className="semibold">شعبة {ar(s.s)}{s.t ? <span className="caption muted"> · {s.t}</span> : null}</span>
                   <span className="caption">{s.m.length ? meetingsText(s) : 'وقتها ما تحدد للحين'}</span>
                   <span className="caption muted">
-                    {[s.seats > 0 ? seatsCount(s.seats) : 'مليانة', ends ? `تخلص ${formatTime(ends)}` : null].filter(Boolean).join(' · ')}
+                    {[seatsText(s), ends ? `تخلص ${formatTime(ends)}` : null].filter(Boolean).join(' · ')}
                   </span>
                   {clash && <span className="caption warn">تتعارض مع «{courseName(clash)}»</span>}
                   {examClash && <span className="caption warn">اختبارها النهائي مع «{courseName(examClash)}»</span>}
@@ -179,7 +181,7 @@ export default function ScheduleScreen({ free = false }) {
                 {isPicked ? (
                   <button type="button" className="pick-btn pick-btn--on" onClick={() => unpick(active)}>مختارة ✓</button>
                 ) : (
-                  <button type="button" className="pick-btn" disabled={Boolean(clash || examClash)} onClick={() => pick(s)}>اختارها</button>
+                  <button type="button" className="pick-btn" disabled={Boolean(s.closed || clash || examClash)} onClick={() => pick(s)}>{s.closed ? 'مقفلة' : 'اختارها'}</button>
                 )}
               </div>
             )
@@ -214,6 +216,13 @@ export default function ScheduleScreen({ free = false }) {
       </div>}
 
       <Timetable sections={picks} />
+
+      {closedPicks.length > 0 && (
+        <div role="alert" className="alert">
+          <div className="alert__title"><span className="warn"><AlertIcon size={18} /></span>فيه شعبة قفلت</div>
+          <div className="alert__body">{closedPicks.map((s) => `«${courseName(s.c)}» شعبة ${ar(s.s)}`).join('، ')}: ما عادت تطلع في الخدمات الذاتية. لو ما سجلت فيها، اختر غيرها.</div>
+        </div>
+      )}
 
       {clashes.length > 0 && (
         <div role="alert" className="alert">

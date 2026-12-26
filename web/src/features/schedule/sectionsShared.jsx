@@ -108,7 +108,7 @@ export function SectionRow({ section: s, showTimes = false }) {
           {[
             !showTimes && `شعبة ${ar(s.s)}`,
             s.t,
-            s.seats > 0 ? seatsCount(s.seats) : 'مليانة',
+            seatsText(s),
             !showTimes && s.m.length === 0 && 'وقتها ما تحدد للحين',
             s.x?.date && `الاختبار ${formatDate(s.x.date)} ${formatTime(Number(s.x.b.slice(0, 2)) * 60 + Number(s.x.b.slice(2)))}`,
           ]
@@ -121,6 +121,11 @@ export function SectionRow({ section: s, showTimes = false }) {
       </button>
     </div>
   )
+}
+
+export function seatsText(s) {
+  if (s.closed) return 'مقفلة'
+  return s.seats > 0 ? seatsCount(s.seats) : 'مليانة'
 }
 
 export function formatDate(value) {
